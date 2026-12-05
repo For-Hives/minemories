@@ -120,7 +120,7 @@ function startWorld(
 	let centered = false
 	setStatuses(() => frames.map(() => 'waiting'))
 	const loader = new WorldLoader(frames, plannedFrames(frames.map(frame => frame.size)), {
-		concurrency: 3,
+		first: view.step.current,
 		download,
 		attach: async (frame, position, file, signal) => {
 			const offset = { x: frame.origin.x - base.x, y: frame.origin.y - base.y, z: frame.origin.z - base.z }
