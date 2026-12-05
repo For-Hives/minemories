@@ -167,3 +167,32 @@ test('existing API reports migrate into triage and preserve the actual API versi
 	expect(result.items[0]?.lastReport).toEqual(report)
 	f.database.close()
 })
+
+test('third-party crashes can be filtered out, including reports older than the origin field', () => {
+	const f = fixture()
+	const foreign = {
+		type: 'java.lang.IllegalStateException',
+		frames: [{ className: 'net.minecraft.world.item.ItemStack', methodName: 'save' }],
+	}
+	f.add({ phase: 'crash', exception: foreign })
+	f.add({
+		phase: 'crash',
+		exception: { ...foreign, frames: [{ className: 'net.neoforged.fml.ModLoader', methodName: 'postEvent' }] },
+		context: { origin: 'other' },
+	})
+	// Our frame is below the reported ones: only the mod knows, and says so.
+	f.add({
+		phase: 'crash',
+		exception: { ...foreign, frames: [{ className: 'java.lang.Thread', methodName: 'run' }] },
+		context: { origin: 'minemories' },
+	})
+	f.add()
+	const list = (origin?: 'minemories' | 'other') =>
+		f.review
+			.list('operator', { state: 'all', page: 0, origin })
+			.items.map(item => item.lastReport.exception.frames[0]?.methodName)
+	expect(list('other').sort()).toEqual(['postEvent', 'save'])
+	expect(list('minemories').sort()).toEqual(['run', 'write'])
+	expect(list()).toHaveLength(4)
+	f.database.close()
+})

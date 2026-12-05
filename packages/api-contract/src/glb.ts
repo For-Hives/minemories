@@ -1,6 +1,6 @@
 import { validGeometry } from './glb-geometry'
 import { validImageCosts } from './glb-images'
-import { type JsonObject, objects } from './glb-layout'
+import { geometrySizeRefusal, type JsonObject, objects } from './glb-layout'
 import { GLB_VALUE_WINDOW_BYTES, type GlbBufferReader, validAccessorValues } from './glb-values'
 
 export const MAX_GLB_JSON_BYTES = 4 * 1024 * 1024
@@ -77,24 +77,42 @@ function embeddedImages(value: unknown): boolean {
 	})
 }
 
-function embeddedDocument(json: Uint8Array, binaryLength: number | null): JsonObject | null {
+/**
+ * Why a GLB is refused, as a fixed code. One code per check so a refusal can be explained without the
+ * file: the API answers it and the diagnostics record it.
+ */
+export type GlbRefusal =
+	| 'glb_json'
+	| 'glb_buffers'
+	| 'glb_images'
+	| 'glb_geometry'
+	| 'glb_geometry_bytes'
+	| 'glb_accessor_elements'
+	| 'glb_image_cost'
+	| 'glb_accessor_values'
+
+function parsedDocument(json: Uint8Array): JsonObject | null {
 	try {
 		const document: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json))
-		const valid =
-			record(document) &&
-			record(document.asset) &&
-			document.asset.version === '2.0' &&
-			embeddedBuffers(document.buffers, binaryLength) &&
-			embeddedImages(document.images) &&
-			validGeometry(document)
-		return valid ? document : null
+		return record(document) && record(document.asset) && document.asset.version === '2.0' ? document : null
 	} catch {
 		return null
 	}
 }
 
+function documentRefusal(document: JsonObject, binaryLength: number | null): GlbRefusal | null {
+	try {
+		if (!embeddedBuffers(document.buffers, binaryLength)) return 'glb_buffers'
+		if (!embeddedImages(document.images)) return 'glb_images'
+		return validGeometry(document) ? null : (geometrySizeRefusal(document) ?? 'glb_geometry')
+	} catch {
+		return 'glb_geometry'
+	}
+}
+
 export function embeddedGltfJson(json: Uint8Array, binaryLength: number | null = null): boolean {
-	return embeddedDocument(json, binaryLength) !== null
+	const document = parsedDocument(json)
+	return document !== null && documentRefusal(document, binaryLength) === null
 }
 
 function bufferReader(document: JsonObject, binary: GlbBufferReader): GlbBufferReader {
@@ -121,16 +139,27 @@ function bufferReader(document: JsonObject, binary: GlbBufferReader): GlbBufferR
 	}
 }
 
-/** Validate image headers and accessor bytes through bounded embedded-buffer reads. */
+/** The first check an embedded glTF fails, or `null`: image headers and accessor bytes go through bounded reads. */
+export async function embeddedGltfRefusal(
+	json: Uint8Array,
+	binaryLength: number | null,
+	read: GlbBufferReader
+): Promise<GlbRefusal | null> {
+	const document = parsedDocument(json)
+	if (document === null) return 'glb_json'
+	const refusal = documentRefusal(document, binaryLength)
+	if (refusal) return refusal
+	const buffers = bufferReader(document, read)
+	if (!(await validImageCosts(document, buffers))) return 'glb_image_cost'
+	return (await validAccessorValues(document, buffers)) ? null : 'glb_accessor_values'
+}
+
 export async function validEmbeddedGltfValues(
 	json: Uint8Array,
 	binaryLength: number | null,
 	read: GlbBufferReader
 ): Promise<boolean> {
-	const document = embeddedDocument(json, binaryLength)
-	if (document === null) return false
-	const buffers = bufferReader(document, read)
-	return (await validImageCosts(document, buffers)) && (await validAccessorValues(document, buffers))
+	return (await embeddedGltfRefusal(json, binaryLength, read)) === null
 }
 
 export function glbChunk(

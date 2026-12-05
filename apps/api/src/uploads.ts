@@ -10,7 +10,13 @@ import { addMemory, getDeviceFromToken } from './pairing'
 import { logApiFailure, recordApiFailure, requestCorrelation, uploadRefusal } from './safe-errors'
 import { discardMemoryUpload, storeMemoryFile } from './storage'
 import { accountStorageFits } from './storage-quota'
-import { MAX_UPLOAD_BYTES, readUploadChunk, UPLOAD_CHUNK_BYTES, validateUploadFile } from './upload-files'
+import {
+	MAX_UPLOAD_BYTES,
+	readUploadChunk,
+	UPLOAD_CHUNK_BYTES,
+	type UploadFileRefusal,
+	uploadFileRefusal,
+} from './upload-files'
 
 const root = resolve(
 	process.env.UPLOADS_PATH ?? join(dirname(process.env.DATABASE_PATH ?? './data/minemories.sqlite'), 'uploads')
@@ -58,6 +64,16 @@ class QuotaExceeded extends HTTPException {
 	}
 }
 
+/**
+ * A completed file the API refuses. Released mods read `invalid_glb_or_checksum`, so that stays the
+ * `error`; `reason` names the check that failed.
+ */
+class InvalidUpload extends HTTPException {
+	constructor(readonly reason: UploadFileRefusal) {
+		super(400, { message: 'invalid_glb_or_checksum' })
+	}
+}
+
 export const uploadRouter = new Hono<{ Variables: { device: Device } }>()
 uploadRouter.onError((error, context) => {
 	if (error instanceof QuotaExceeded) {
@@ -66,8 +82,9 @@ uploadRouter.onError((error, context) => {
 	}
 	if (error instanceof HTTPException) {
 		// A refusal is reported with its route, status and error code so a 400 is told apart from a 409 or a 413.
-		recordApiFailure(context.req.raw, error, uploadRefusal(context.req.raw, error.status, error.message))
-		return context.json({ error: error.message }, error.status)
+		const reason = error instanceof InvalidUpload ? error.reason : undefined
+		recordApiFailure(context.req.raw, error, uploadRefusal(context.req.raw, error.status, error.message, reason))
+		return context.json({ error: error.message, ...(reason ? { reason } : {}) }, error.status)
 	}
 	recordApiFailure(context.req.raw, error, uploadRefusal(context.req.raw, 503, 'upload_storage_unavailable'))
 	logApiFailure(
@@ -285,11 +302,12 @@ uploadRouter.post('/:id/complete', context => {
 		if (upload.completed) return context.json({ id, name: upload.name, size: upload.size })
 		if (upload.received !== upload.size) throw new HTTPException(409, { message: 'upload_incomplete' })
 		const path = join(root, id)
-		if (!(await validateUploadFile(path, upload.size, upload.sha256))) {
+		const refusal = await uploadFileRefusal(path, upload.size, upload.sha256)
+		if (refusal) {
 			// A rejected file can never become valid: release its slot instead of holding it until expiry.
 			await rm(path, { force: true })
 			database.query('DELETE FROM mod_uploads WHERE id = ?').run(id)
-			throw new HTTPException(400, { message: 'invalid_glb_or_checksum' })
+			throw new InvalidUpload(refusal)
 		}
 		requireAccountSpace(upload.user_id, 0)
 		const objectKey = `${upload.user_id}/${id}.glb`

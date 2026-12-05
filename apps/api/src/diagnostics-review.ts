@@ -25,6 +25,9 @@ function issue(row: GroupRow) {
 	const { reportJson, ...fields } = row
 	return { ...fields, lastReport: storedDiagnostic.parse(JSON.parse(reportJson)) }
 }
+/** A failure with no Minemories code in it: the game, the loader or another mod, seen by the crash hook. */
+const THIRD_PARTY = `(COALESCE(json_extract(r.report_json, '$.context.origin'),
+ CASE WHEN instr(r.report_json, '"className":"dev.minemories.') > 0 THEN 'minemories' ELSE 'other' END) = 'other')`
 export class DiagnosticsReview {
 	constructor(
 		private readonly store: DiagnosticsStore,
@@ -43,6 +46,7 @@ export class DiagnosticsReview {
 		input: {
 			state: IssueState | 'all'
 			phase?: string | undefined
+			origin?: 'minemories' | 'other' | undefined
 			source?: string | undefined
 			version?: string | undefined
 			page: number
@@ -64,6 +68,10 @@ export class DiagnosticsReview {
 				conditions.push(`json_extract(r.report_json, '$.${field}') = ?`)
 				values.push(value)
 			}
+		}
+		if (input.origin) {
+			// Reports older than the `origin` field are classified by their frames.
+			conditions.push(`${input.origin === 'other' ? '' : 'NOT '}${THIRD_PARTY}`)
 		}
 		if (input.version) {
 			conditions.push(

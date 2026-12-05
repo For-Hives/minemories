@@ -36,9 +36,14 @@ export function uploadRequestKind(method: string, path: string): UploadRefusal['
 	return path.endsWith('/complete') ? 'complete' : 'initialize'
 }
 /** What an upload refusal reports: the route, the status and the error code (never the message text). */
-export function uploadRefusal(request: Request, status: number, message: string): UploadRefusal {
+export function uploadRefusal(request: Request, status: number, message: string, reason?: string): UploadRefusal {
 	const kind = uploadRequestKind(request.method, new URL(request.url).pathname)
-	return { request: kind, status, ...(errorCode.test(message) ? { error: message } : {}) }
+	return {
+		request: kind,
+		status,
+		...(errorCode.test(message) ? { error: message } : {}),
+		...(reason && errorCode.test(reason) ? { reason } : {}),
+	}
 }
 export function requestCorrelation(request: Request): string {
 	const supplied = request.headers.get('x-minemories-correlation') ?? ''
