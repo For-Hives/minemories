@@ -3,6 +3,7 @@ package dev.minemories.client;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.minemories.core.ChunkStats;
+import dev.minemories.core.FileIdentity;
 import dev.minemories.core.SpoolingGlbScene;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -244,9 +245,9 @@ final class QueuedGlbCapture implements AutoCloseable {
       Files.write(file, png, StandardOpenOption.CREATE_NEW);
       BasicFileAttributes attributes =
           Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-      if (attributes.fileKey() == null) throw new IOException("Texture file identity unavailable");
       textures.put(
-          activeKey, new TextureFile(file, attributes.fileKey(), png.length, encoded.alphaMode()));
+          activeKey,
+          new TextureFile(file, FileIdentity.of(attributes), png.length, encoded.alphaMode()));
       textureBytes += png.length;
       active = null;
       activeKey = null;
@@ -315,7 +316,7 @@ final class QueuedGlbCapture implements AutoCloseable {
       var info =
           Files.readAttributes(file.path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
       if (!info.isRegularFile()
-          || !Objects.equals(info.fileKey(), file.identity)
+          || !Objects.equals(FileIdentity.of(info), file.identity)
           || info.size() != file.bytes) throw new IOException("Capture texture replaced");
     }
 
