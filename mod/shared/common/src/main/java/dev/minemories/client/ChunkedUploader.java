@@ -192,10 +192,15 @@ final class ChunkedUploader {
   }
 
   private static String errorCode(String body) {
+    return bodyCode(body, "error");
+  }
+
+  /** A string field of an API error body; the report keeps it only if it is a fixed code. */
+  private static String bodyCode(String body, String field) {
     try {
-      var error = JsonParser.parseString(body).getAsJsonObject().get("error");
-      return error != null && error.isJsonPrimitive() && error.getAsJsonPrimitive().isString()
-          ? error.getAsString()
+      var value = JsonParser.parseString(body).getAsJsonObject().get(field);
+      return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+          ? value.getAsString()
           : null;
     } catch (RuntimeException ignored) {
       return null;
@@ -225,6 +230,7 @@ final class ChunkedUploader {
                 attempt + 1,
                 status,
                 status >= 400 ? errorCode(response.body()) : null,
+                status >= 400 ? bodyCode(response.body(), "reason") : null,
                 response
                     .headers()
                     .firstValue("Retry-After")

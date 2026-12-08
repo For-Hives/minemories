@@ -24,7 +24,7 @@ const { app } = await import('./index')
 const { database } = await import('./database')
 const { createPairingCode, exchangePairingCode, listMemories } = await import('./pairing')
 const { cleanupUploads } = await import('./uploads')
-const { UPLOAD_CHUNK_BYTES, MAX_UPLOAD_BYTES, validateUploadFile, readUploadChunk } = await import('./upload-files')
+const { UPLOAD_CHUNK_BYTES, MAX_UPLOAD_BYTES, uploadFileRefusal, readUploadChunk } = await import('./upload-files')
 
 afterAll(() => {
 	database.close()
@@ -71,18 +71,32 @@ async function fourSessions(token: string) {
 	return ids as [string, string, string, string]
 }
 
-async function assertExternalUploadRejected(bytes: Buffer) {
+// What the API did with an upload: everything a rejected GLB must leave untouched.
+async function externalUploadOutcome(bytes: Buffer) {
 	const { owner, token } = device()
 	const id = await initialize(token, bytes)
-	expect((await chunk(token, id, bytes)).status).toBe(200)
+	const chunkStatus = (await chunk(token, id, bytes)).status
 	const response = await request(token, `/${id}/complete`, 'POST')
-	expect(response.status).toBe(400)
-	expect(await response.json()).toEqual({ error: 'invalid_glb_or_checksum' })
-	expect(listMemories(owner)).toEqual([])
-	expect(existsSync(join(root, 'objects', owner, `${id}.glb`))).toBe(false)
-	// The rejected session releases its quota slot at once.
-	expect(database.query('SELECT id FROM mod_uploads WHERE id = ?').get(id)).toBeNull()
-	expect((await request(token, `/${id}`, 'DELETE')).status).toBe(404)
+	return {
+		chunk: chunkStatus,
+		complete: response.status,
+		body: await response.json(),
+		memories: listMemories(owner),
+		stored: existsSync(join(root, 'objects', owner, `${id}.glb`)),
+		// The rejected session releases its quota slot at once.
+		session: database.query('SELECT id FROM mod_uploads WHERE id = ?').get(id),
+		deletion: (await request(token, `/${id}`, 'DELETE')).status,
+	}
+}
+const rejectedUpload = {
+	chunk: 200,
+	complete: 400,
+	// Released mods read `error`; `reason` names the check.
+	body: { error: 'invalid_glb_or_checksum', reason: expect.stringMatching(/^glb_[a-z_]+$/) },
+	memories: [],
+	stored: false,
+	session: null,
+	deletion: 404,
 }
 
 test('resumable upload refuses external resources, replacing JSON and incoherent geometry without storing or publishing them', async () => {
@@ -93,7 +107,7 @@ test('resumable upload refuses external resources, replacing JSON and incoherent
 		...malformedImageGlbs(),
 	]) {
 		// biome-ignore lint/performance/noAwaitInLoops: initialization holds a global lock, so fixtures must run sequentially.
-		await assertExternalUploadRejected(bytes)
+		expect(await externalUploadOutcome(bytes)).toEqual(rejectedUpload)
 	}
 })
 
@@ -185,6 +199,7 @@ test('initialization is replayable, bounds size/metadata, quota and expiration',
 	expect(
 		(await request(token, '/', 'POST', JSON.stringify({ ...data, id: randomUUID(), metadata: { x: 'bad' } }))).status
 	).toBe(400)
+	// biome-ignore lint/performance/noAwaitInLoops: initializations are serialized by the API.
 	for (let index = 0; index < 3; index++) await initialize(token)
 	const refused = await request(token, '/', 'POST', JSON.stringify({ ...data, id: randomUUID() }))
 	expect(refused.status).toBe(429)
@@ -241,8 +256,66 @@ test('a 450 MiB GLB uploads in 113 bounded chunks and finalizes without a full-f
 	expect(offset).toBe(MAX_UPLOAD_BYTES)
 	expect((await request(token, `/${id}/complete`, 'POST')).status).toBe(201)
 	expect(statSync(join(root, 'objects', owner, `${id}.glb`)).size).toBe(MAX_UPLOAD_BYTES)
-	expect(await validateUploadFile(join(root, 'objects', owner, `${id}.glb`), MAX_UPLOAD_BYTES, sha256)).toBe(true)
+	expect(await uploadFileRefusal(join(root, 'objects', owner, `${id}.glb`), MAX_UPLOAD_BYTES, sha256)).toBeNull()
 }, 90_000)
+
+test('a refused file says which check failed', async () => {
+	const directory = join(root, 'refusals')
+	await mkdir(directory, { recursive: true })
+	async function refusal(bytes: Buffer, size = bytes.length, sha256 = hash(bytes)) {
+		const path = join(directory, randomUUID())
+		await writeFile(path, bytes)
+		return uploadFileRefusal(path, size, sha256)
+	}
+	const valid = minimalGlb()
+	expect(await refusal(valid)).toBeNull()
+	expect(await refusal(valid, valid.length, hash(Buffer.from('other')))).toBe('checksum_mismatch')
+	expect(await refusal(valid, valid.length + 4)).toBe('glb_structure')
+	expect(await refusal(Buffer.alloc(valid.length))).toBe('glb_structure')
+	const trailing = Buffer.concat([valid, Buffer.alloc(4)])
+	trailing.writeUInt32LE(trailing.length, 8)
+	expect(await refusal(trailing)).toBe('glb_structure')
+
+	// A JSON chunk over 4 MiB is named, not folded into a structure error.
+	const oversized = minimalGlb(undefined, { asset: { version: '2.0' }, extras: 'x'.repeat(4 * 1024 * 1024) })
+	expect(await refusal(oversized)).toBe('glb_json_too_large')
+
+	expect(await refusal(minimalGlb(undefined, { asset: { version: '1.0' } }))).toBe('glb_json')
+	expect(await refusal(minimalGlb(undefined, { asset: { version: '2.0' }, buffers: [{ byteLength: 0 }] }))).toBe(
+		'glb_buffers'
+	)
+	expect(await refusal(minimalGlb(undefined, { asset: { version: '2.0' }, images: [{ uri: '../file.png' }] }))).toBe(
+		'glb_images'
+	)
+	expect(await refusal(minimalGlb(undefined, { asset: { version: '2.0' }, meshes: [{ primitives: [] }] }))).toBe(
+		'glb_geometry'
+	)
+	// What a very large capture runs into: every component is counted as a 32-bit float.
+	const float = { componentType: 5126, bufferView: 0 }
+	expect(
+		await refusal(
+			minimalGlb(undefined, { asset: { version: '2.0' }, accessors: [{ ...float, count: 30_000_000, type: 'VEC3' }] })
+		)
+	).toBe('glb_geometry_bytes')
+	expect(
+		await refusal(
+			minimalGlb(undefined, { asset: { version: '2.0' }, accessors: [{ ...float, count: 33_000_000, type: 'SCALAR' }] })
+		)
+	).toBe('glb_accessor_elements')
+})
+
+test('the refusal reason reaches the response of a completed upload', async () => {
+	const { token } = device()
+	const bytes = minimalGlb(undefined, {
+		asset: { version: '2.0' },
+		accessors: [{ componentType: 5126, bufferView: 0, count: 30_000_000, type: 'VEC3' }],
+	})
+	const id = await initialize(token, bytes)
+	expect((await chunk(token, id, bytes)).status).toBe(200)
+	const response = await request(token, `/${id}/complete`, 'POST')
+	expect(response.status).toBe(400)
+	expect(await response.json()).toEqual({ error: 'invalid_glb_or_checksum', reason: 'glb_geometry_bytes' })
+})
 
 test('bounded body reader cancels oversized streams without Content-Length', async () => {
 	let cancelled = false
@@ -326,8 +399,8 @@ test('expiration removes an uncommitted object but preserves a completed memory'
 test('a burst of normal uploads is never refused, and finished or aborted sessions release their slot', async () => {
 	const { owner, token } = device()
 	const bytes = minimalGlb()
-	// biome-ignore lint/performance/noAwaitInLoops: the mod uploads its pending captures one after the other.
 	for (let index = 0; index < 12; index++) {
+		// biome-ignore lint/performance/noAwaitInLoops: the mod uploads its pending captures one after the other.
 		const id = await initialize(token, bytes)
 		expect((await chunk(token, id, bytes)).status).toBe(200)
 		expect((await request(token, `/${id}/complete`, 'POST')).status).toBe(201)

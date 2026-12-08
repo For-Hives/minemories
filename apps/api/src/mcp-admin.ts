@@ -222,10 +222,11 @@ export function registerAdminTools(
 		{
 			title: 'List diagnostics',
 			description:
-				'Grouped diagnostic issues (25 per page, page starts at 0), filterable by state, phase, source, version.',
+				'Grouped diagnostic issues (25 per page, page starts at 0), filterable by state, phase, source, version and origin ("other" = crashes with no Minemories code in them).',
 			inputSchema: {
 				state: issueState.or(z.literal('all')).default('all'),
 				phase,
+				origin: z.enum(['minemories', 'other']).optional(),
 				source: phase,
 				version: phase,
 				page: z.number().int().min(0).max(100000).default(0),

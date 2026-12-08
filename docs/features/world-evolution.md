@@ -6,6 +6,26 @@ Each world now has **a single view**: all its
 identified captures are loaded into the same scene and the left filmstrip moves the world from the oldest
 capture to the most recent.
 
+## The same view for the owner and for a world link
+
+The owner's page (`WorldPage`, `/viewer?memory=…&timelapse=1`) and a world share link (`/share/:token` whose link
+has `scope: 'world'`) use one component, `components/WorldViewer.tsx`: the composed scene, the capture film, Play,
+previous/next, the arrow keys, the older-captures toggle and the camera glide. Only the source changes:
+
+| | Owner | World link |
+|---|---|---|
+| World | `timelapse.world({ memoryId })` (session) | `timelapse.shared({ token })` (no account) |
+| Files | `/api/memories/:id/file` | `/api/shared/:token/file?snapshot=:id` |
+| Film pictures | the gallery's icons (`memories.list`) | each frame's `image` (its small icon only) |
+| Beside a capture | Open alone (where an archived one restores) | Restore, in place, then it joins the world |
+| Around | back to the gallery, share panel | welcome, install invitation after 10 s, back to the site |
+
+`timelapse.shared` returns the same captures as `timelapse.world`, in the same order and with the same limit, for an
+active world link only (a revoked, unknown or single-capture link is `NOT_FOUND`). It has no owner-scoped key and
+every name is the place's name, never a capture's file name. It is not an opening: only the page's first
+`GET /api/shared/:token` counts one. `captureStorage.status`/`restore` take an optional `snapshot` on a shared
+access, so an archived capture of a world link restores itself, not the newest one.
+
 ## Principle: nothing changes in the mod or the format
 
 The review of the previous attempt showed that splitting on the mod side (aligned tiles, `.mmtiles` bundle) made
@@ -36,7 +56,7 @@ have geometry in its chunk column (16 × 16, absolute coordinates).
 | Point | Choice |
 | --- | --- |
 | Transfer | File routes (private, shared, public) compress with GZIP level 4 **as a stream** when the client accepts it; no capture is held fully in memory. Measured: ~7.7× fewer bytes on GLBs from the real writer. |
-| Order | Downloads from oldest to newest, 3 in parallel; a single decode/attach at a time so the main thread is not blocked. The first capture is displayed as soon as it is ready. |
+| Order | One capture at a time: download, decode and attach, then the next. The capture the world opens on (the link's, else the oldest loaded) goes first and is displayed as soon as it is ready; the others follow from oldest to newest. Until December 2026 three were downloaded in parallel, which made every capture slow and many of them fail on worlds with a lot of captures. |
 | Budget | At most 256 captures and 768 MiB decompressed; beyond that, the most recent ones are kept (the current state of the world matters most) and the page says so. The API returns at most 512 metadata entries per world. |
 | Composition | Triangles sorted once per chunk on load; each step copies contiguous index ranges (per-triangle tests only in partially covered chunks). A capture is only recomputed if the set of its visible newer captures changes. |
 | GPU | A single index buffer per primitive, rewritten over the useful range (`addUpdateRange`); an empty primitive is hidden (no draw call). Fully covered captures therefore cost nothing to render. |

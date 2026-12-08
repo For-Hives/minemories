@@ -14,15 +14,14 @@ export function ExplorerPage() {
 	const { t } = useI18n()
 	const [params] = useSearchParams()
 	const demo = params.get('demo') === '1'
-	const title = demo ? t('A little visit, just to see.') : t('Places to visit')
+	const title = demo ? t('Demo gallery') : t('Public gallery')
 	return (
 		<ContentLayout
-			eyebrow="MINEMORIES"
 			title={title}
 			lead={
 				demo
-					? t('Illustrated demo: favorites and votes stay local.')
-					: t('Builds other players chose to share. We check each one before it goes up.')
+					? t('Your favorites and hearts stay on this device.')
+					: t('Builds other players chose to share. We check each one first.')
 			}
 		>
 			<div className="mm-actions">
@@ -67,10 +66,7 @@ export function GalleryPreview() {
 	return (
 		<section className="mm-demo-gallery" aria-label={t('Demo gallery')}>
 			<div className="mm-section-heading">
-				<div>
-					<span className="mm-kicker">{t('Demo · sample data')}</span>
-					<h2>{t('Three places to explore')}</h2>
-				</div>
+				<h2>{t('Three places to explore')}</h2>
 				<button
 					type="button"
 					className="mm-text-button"
@@ -124,7 +120,7 @@ export function GalleryPreview() {
 				</button>
 			</div>
 			<p role="status" className="mm-fineprint">
-				{visible.length} {t('place(s) · favorites and votes saved on this device only')}
+				{visible.length} {t('place(s)')}
 			</p>
 			<div className="mm-demo-grid">
 				{visible.map((memory, index) => (
@@ -142,7 +138,6 @@ export function GalleryPreview() {
 							{sort === 'hearts' && <span className="mm-rank">#{index + 1}</span>}
 						</button>
 						<div className="mm-memory-card-body">
-							<span className="mm-kicker">{translate(locale, memory.category)}</span>
 							<h3>{translate(locale, memory.title)}</h3>
 							<p>{translate(locale, memory.story)}</p>
 							<div className="mm-memory-actions">
@@ -212,12 +207,11 @@ function DemoDetail({ memory, close }: { memory: (typeof demoMemories)[number]; 
 	return (
 		<section className="mm-demo-detail" aria-label={t('Memory preview')}>
 			<div>
-				<span className="mm-kicker">{t('Illustration · shareable preview')}</span>
 				<h2 ref={heading} tabIndex={-1}>
 					{translate(locale, memory.title)}
 				</h2>
 				<p>{translate(locale, memory.story)}</p>
-				<p>{t('This link opens this illustration. Share your real memories from your private gallery.')}</p>
+				<p>{t('This link opens the demo. Share your real memories from your gallery.')}</p>
 				<div className="mm-actions">
 					<button
 						type="button"

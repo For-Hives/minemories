@@ -129,8 +129,11 @@ allocation already made by the caller.
 prepares the JSON on disk, then copies the segments into a temporary file next
 to the destination. The final replacement requests `ATOMIC_MOVE`; if that is
 refused, it is an error, with no fallback that would delete the previous file.
-The spool's file system must provide file identities. Links and replaced
-folders or files are refused. Publishing does not `fsync` each file; it is not
+Each scratch file and folder is recognized by its file key (device and inode).
+Windows never provides one, so there the creation time and the kind of entry
+are compared instead (`FileIdentity`); until 0.39.1 the spool refused to start
+without a file key, which failed every AFK capture on Windows. Links and
+replaced folders or files are refused. Publishing does not `fsync` each file; it is not
 a guarantee against a power cut.
 
 An I/O error, an exceeded limit or an interruption invalidates the builder. It
@@ -159,6 +162,12 @@ limits before writing (`GlbLimits`, kept equal to `packages/api-contract` by
 `scripts/mod/glb-limits.test.mjs`): 4 MiB of JSON, 4,096 images, textures, primitives and nodes,
 16,384 entries in any top-level array. A capture over any of them is not written: the player reads
 "This area has too many different blocks and textures for one memory. Capture a smaller area."
+The amount of geometry is bounded the same way since December 2026: 32 million accessor elements
+and indices, and 256 MiB once every component is counted as a 32-bit float, which is how the API
+counts whatever the stored width. A quantized quad stored in about 88 bytes counts for 152, so the
+limit is reached near 1.7 million quads, in files of roughly 150 MB. Three manual captures of 156
+to 214 MB were uploaded in full on 23 November 2026 and refused at the end; such a capture is now
+refused before writing with "This area is too large for one memory. Capture a smaller area."
 Until 15 November 2026 the manual export wrote such files, the API refused them at the end of the
 upload (`invalid_glb_or_checksum`, HTTP 400) and the mod suggested a retry that could not succeed;
 it now says that retrying will not help. A very varied area reaches these limits at about 3,300
