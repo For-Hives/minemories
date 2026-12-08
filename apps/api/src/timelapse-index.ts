@@ -188,22 +188,27 @@ export class TimelapseIndex {
 		return this.pass(null).added
 	}
 
+	/** One batch in one write transaction: a commit per capture made a large world's first opening take seconds. */
 	private pass(userId: string | null) {
-		const rows = this.database
-			.query(`SELECT id FROM memories m WHERE deleted_at IS NULL AND (?1 IS NULL OR m.user_id=?1)
-		 AND CASE WHEN json_valid(metadata_json) THEN json_type(metadata_json,'$.worldId')='text' ELSE 0 END
-		 AND NOT EXISTS(SELECT 1 FROM timelapse_index i WHERE i.memory_id=m.id)
-		 AND NOT EXISTS(SELECT 1 FROM timelapse_index_rejected r WHERE r.memory_id=m.id) ORDER BY created_at,id LIMIT 20`)
-			.all(userId) as { id: string }[]
-		let added = 0
-		for (const row of rows) {
-			if (this.put(row.id)) added++
-			else
-				this.database
-					.query('INSERT OR IGNORE INTO timelapse_index_rejected SELECT id FROM memories WHERE id=?')
-					.run(row.id)
-		}
-		return { added, processed: rows.length }
+		return this.database
+			.transaction(() => {
+				const rows = this.database
+					.query(`SELECT id FROM memories m WHERE deleted_at IS NULL AND (?1 IS NULL OR m.user_id=?1)
+			 AND CASE WHEN json_valid(metadata_json) THEN json_type(metadata_json,'$.worldId')='text' ELSE 0 END
+			 AND NOT EXISTS(SELECT 1 FROM timelapse_index i WHERE i.memory_id=m.id)
+			 AND NOT EXISTS(SELECT 1 FROM timelapse_index_rejected r WHERE r.memory_id=m.id) ORDER BY created_at,id LIMIT 20`)
+					.all(userId) as { id: string }[]
+				let added = 0
+				for (const row of rows) {
+					if (this.put(row.id)) added++
+					else
+						this.database
+							.query('INSERT OR IGNORE INTO timelapse_index_rejected SELECT id FROM memories WHERE id=?')
+							.run(row.id)
+				}
+				return { added, processed: rows.length }
+			})
+			.immediate()
 	}
 
 	frames(userId: string, input: FrameInput): TemporalWindow {

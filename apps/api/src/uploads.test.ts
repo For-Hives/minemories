@@ -99,17 +99,21 @@ const rejectedUpload = {
 	deletion: 404,
 }
 
-test('resumable upload refuses external resources, replacing JSON and incoherent geometry without storing or publishing them', async () => {
-	for (const bytes of [
-		...externalGlbs(),
-		...malformedGeometryGlbs(),
-		...malformedBinaryGlbs(),
-		...malformedImageGlbs(),
-	]) {
-		// biome-ignore lint/performance/noAwaitInLoops: initialization holds a global lock, so fixtures must run sequentially.
-		expect(await externalUploadOutcome(bytes)).toEqual(rejectedUpload)
-	}
-})
+// One test per family: the 26 full uploads in one test sat at Bun's 5 s limit, and a timed-out loop kept the
+// initialization lock while the next tests ran, so they failed too.
+for (const [family, fixtures] of [
+	['external resources and replacing JSON', externalGlbs],
+	['incoherent geometry', malformedGeometryGlbs],
+	['malformed binary chunks', malformedBinaryGlbs],
+	['malformed images', malformedImageGlbs],
+] as const) {
+	test(`resumable upload refuses ${family} without storing or publishing them`, async () => {
+		for (const bytes of fixtures()) {
+			// biome-ignore lint/performance/noAwaitInLoops: initialization holds a global lock, so fixtures must run sequentially.
+			expect(await externalUploadOutcome(bytes)).toEqual(rejectedUpload)
+		}
+	})
+}
 
 test('an object pending deletion cannot be reused by a new upload', async () => {
 	const { owner, token } = device()
@@ -411,7 +415,8 @@ test('a burst of normal uploads is never refused, and finished or aborted sessio
 	expect((await request(token, '/', 'POST', body)).status).toBe(429)
 	expect((await request(token, `/${live[0]}`, 'DELETE')).status).toBe(200)
 	expect((await request(token, '/', 'POST', body)).status).toBe(201)
-})
+	// Sixteen full uploads take about 3.5 s on a developer machine: past 5 s as soon as the machine is busy.
+}, 30_000)
 
 test('abandoned sessions are reclaimed instead of locking the device out until they expire', async () => {
 	const { token } = device()

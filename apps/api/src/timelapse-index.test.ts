@@ -118,16 +118,16 @@ test('bounded bidirectional windows resume around an existing state and never in
 	const f = await temporalFixture()
 	try {
 		const index = new TimelapseIndex(f.db)
-		const rows = await Promise.all(
-			Array.from({ length: 300 }, async (_, number) => {
-				const frame = await f.add(
-					{ ...frameMetadata, capturedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, number)).toISOString() },
-					payload
-				)
-				index.put(frame.id)
-				return frame
-			})
+		const rows = await f.addMany(
+			Array.from({ length: 300 }, (_, number) => ({
+				...frameMetadata,
+				capturedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, number)).toISOString(),
+			})),
+			payload
 		)
+		f.db.transaction(() => {
+			for (const row of rows) index.put(row.id)
+		})()
 		const middle = rows[150]
 		if (!middle) throw new Error('Missing middle frame')
 		const page = index.frames('owner', options(middle.id))
@@ -316,12 +316,14 @@ test('a large world returns its most recent frames and reports the truncation', 
 	const f = await temporalFixture()
 	try {
 		const index = new TimelapseIndex(f.db)
-		const ids: string[] = []
-		for (let second = 0; second < WORLD_EVOLUTION_FRAMES + 2; second++) {
-			const captureStartedAt = new Date(Date.UTC(2026, 9, 15, 1, 0, second)).toISOString()
-			// biome-ignore lint/performance/noAwaitInLoops: frames are inserted in a deterministic order.
-			ids.push((await f.add({ ...frameMetadata, captureStartedAt }, payload)).id)
-		}
+		const frames = await f.addMany(
+			Array.from({ length: WORLD_EVOLUTION_FRAMES + 2 }, (_, second) => ({
+				...frameMetadata,
+				captureStartedAt: new Date(Date.UTC(2026, 9, 15, 1, 0, second)).toISOString(),
+			})),
+			payload
+		)
+		const ids = frames.map(frame => frame.id)
 		const world = index.world('owner', ids[0] as string)
 		expect(world.totalFrames).toBe(WORLD_EVOLUTION_FRAMES + 2)
 		expect(world.truncated).toBe(true)
