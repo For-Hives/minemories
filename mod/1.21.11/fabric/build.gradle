@@ -18,7 +18,14 @@ loom {
     accessWidenerPath = file('src/main/resources/minemories.accesswidener')
     runs.configureEach {
         // The mod reads settings and the export folder under user.home; keep the developer's own untouched.
-        if (name == 'clientGameTest') vmArg "-Duser.home=${layout.buildDirectory.dir('gametest-home').get().asFile}"
+        if (name == 'clientGameTest') {
+            vmArg "-Duser.home=${layout.buildDirectory.dir('gametest-home').get().asFile}"
+            // Fabric API 0.141.x counts packets in flight between client and server. A packet the client sends while
+            // the first test world closes, after the server reset its counter, stays counted forever: the next world
+            // waits 10 s for it and fails with "Network synchronizer in invalid state", one run in two or three.
+            // The gametest API of Minecraft 26.x no longer has this synchronizer; this is the switch Fabric documents.
+            vmArg '-Dfabric.client.gametest.disableNetworkSynchronizer=true'
+        }
     }
 }
 
