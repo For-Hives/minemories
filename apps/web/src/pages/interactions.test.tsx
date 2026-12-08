@@ -390,6 +390,18 @@ test('gallery refresh turns while it reloads and ignores repeated clicks', async
 	await waitFor(() => expect(refresh.getAttribute('aria-busy')).toBe('false'))
 })
 
+test('gallery refresh drops its spin timer when the page goes away mid-turn', async () => {
+	mount(<GalleryPage />)
+	await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1))
+	vi.useFakeTimers()
+	fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+	expect(vi.getTimerCount()).toBe(1)
+	// Leaving the page before the turn ends must not leave a timer that updates the button once it is gone: in tests,
+	// it fired after the environment was torn down ("window is not defined").
+	cleanup()
+	expect(vi.getTimerCount()).toBe(0)
+})
+
 test('trash displays the server recovery deadline for a migrated capture', async () => {
 	vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-02-01T12:00:00Z'))
 	mocks.listTrash.mockResolvedValue([
