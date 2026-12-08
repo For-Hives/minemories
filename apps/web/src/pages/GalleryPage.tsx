@@ -511,12 +511,15 @@ const REFRESH_MIN_MS = 400
 function RefreshButton({ onRefresh }: { onRefresh(): Promise<void> }) {
 	const { t } = useI18n()
 	const [busy, setBusy] = useState(false)
+	// The turn's timer, dropped if the gallery goes away mid-turn: nothing updates a button that is gone.
+	const turn = useRef<ReturnType<typeof setTimeout>>(undefined)
+	useEffect(() => () => clearTimeout(turn.current), [])
 	async function refresh() {
 		if (busy) return
 		setBusy(true)
 		try {
 			// A local reload answers in a few milliseconds: the arrow still makes one full turn so the click reads.
-			await Promise.all([onRefresh(), new Promise(resolve => setTimeout(resolve, REFRESH_MIN_MS))])
+			await Promise.all([onRefresh(), new Promise(resolve => (turn.current = setTimeout(resolve, REFRESH_MIN_MS)))])
 		} finally {
 			setBusy(false)
 		}
