@@ -1,4 +1,4 @@
-plugins { id 'dev.architectury.loom-remap' version '1.17.493' }
+plugins { id 'dev.architectury.loom-remap' version '1.17.495' }
 
 // Minecraft 1.18.2 runs on Java 17 and an older client API. The shared 1.21.1 sources are copied
 // and adapted mechanically here (see adaptSources) instead of being forked.

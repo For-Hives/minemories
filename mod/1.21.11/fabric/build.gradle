@@ -1,4 +1,4 @@
-plugins { id 'dev.architectury.loom-remap' version '1.17.493' }
+plugins { id 'dev.architectury.loom-remap' version '1.17.495' }
 
 // Minecraft 1.21.11 (Java 21). The shared 1.21.1 sources are copied, adapted mechanically
 // (adapt.gradle) and overlaid with the classes that had to be rewritten (overlay/java).

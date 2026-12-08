@@ -1,5 +1,5 @@
 plugins {
-    id 'dev.architectury.loom-remap' version '1.17.493'
+    id 'dev.architectury.loom-remap' version '1.17.495'
     id 'com.diffplug.spotless'
     id 'com.github.spotbugs'
 }
