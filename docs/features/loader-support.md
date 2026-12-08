@@ -170,7 +170,7 @@ Only Fabric 1.20.1 was exercised with real copycats in game; the other verdicts 
 
 ## Production JARs
 
-`bun mod build` produces production JARs by default: the Gradle property `minemories.prod` is `true` (`-Pminemories.prod=false`, or `bun mod build --dev`, leaves the loader plugin's JAR untouched). `mod/shared/prod.gradle`, applied by every adapter, rewrites the final JAR in place (`remapJar` with Loom, `jar` otherwise): classes lose their debug attributes (source file, line numbers, local variables) and their SpotBugs/JetBrains annotations, JSON is minified, language files keep only the keys that differ from `en_us` (the game falls back to it), signatures, module descriptors, Markdown and `.gitkeep` are removed, and every entry is compressed at level 9. Compilation, tests and run tasks are untouched. JAR names do not change.
+`bun mod build` produces production JARs by default: the Gradle property `minemories.prod` is `true` (`-Pminemories.prod=false`, or `bun mod build --dev`, leaves the loader plugin's JAR untouched). `mod/shared/prod.gradle`, applied by every adapter, rewrites the final JAR in place (`remapJar` with Loom, `jar` otherwise): classes lose their local variable tables and their SpotBugs/JetBrains annotations but keep their source file name and line numbers (a diagnostic must name the line that failed, see [consented diagnostics](consented-diagnostics.md)), JSON is minified, language files keep only the keys that differ from `en_us` (the game falls back to it), signatures, module descriptors, Markdown and `.gitkeep` are removed, and every entry is compressed at level 9. Compilation, tests and run tasks are untouched. JAR names do not change.
 
 | Target | Dev JAR (bytes) | Prod JAR (bytes) | Saving |
 |---|---|---|---|

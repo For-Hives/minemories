@@ -45,6 +45,9 @@ test("the mod's GLB limits are the API contract's", async () => {
 		PRIMITIVES: 'MAX_GLB_PRIMITIVES',
 		NODES: 'MAX_GLB_NODES',
 		ENTRIES: 'MAX_GLB_ENTRIES',
+		ACCESSOR_ELEMENTS: 'MAX_GLB_ACCESSOR_ELEMENTS',
+		DRAW_ELEMENTS: 'MAX_GLB_DRAW_ELEMENTS',
+		GEOMETRY_BYTES: 'MAX_GLB_GEOMETRY_BYTES',
 	}
 	assert.deepEqual(Object.keys(java).sort(), Object.keys(pairs).sort())
 	for (const [mod, api] of Object.entries(pairs)) assert.equal(java[mod], contract[api], `${mod} = ${api}`)

@@ -1,5 +1,6 @@
 package dev.minemories.client;
 
+import dev.minemories.core.FileIdentity;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -50,7 +51,7 @@ final class CaptureWorkspace implements AutoCloseable {
     } catch (UnsupportedOperationException unsupported) {
       Files.createDirectory(directory);
     }
-    identity = requireDirectory(directory).fileKey();
+    identity = FileIdentity.of(requireDirectory(directory));
     FileChannel opened = null;
     FileLock acquired = null;
     boolean marker = false, lockFile = false;
@@ -105,7 +106,7 @@ final class CaptureWorkspace implements AutoCloseable {
 
   private static boolean cleanupOne(Path directory) {
     try {
-      Object identity = requireDirectory(directory).fileKey();
+      Object identity = FileIdentity.of(requireDirectory(directory));
       if (!hasOwner(directory)) return false;
       List<Owned> owned;
       try (FileChannel channel =
@@ -163,9 +164,8 @@ final class CaptureWorkspace implements AutoCloseable {
 
   private static void addOwned(List<Owned> owned, Path path, BasicFileAttributes attributes)
       throws IOException {
-    if (attributes.fileKey() == null || owned.size() == MAX_FILES)
-      throw new IOException("Scratch identity or entry limit unavailable");
-    owned.add(new Owned(path, attributes.fileKey(), attributes.isDirectory()));
+    if (owned.size() == MAX_FILES) throw new IOException("Scratch entry limit reached");
+    owned.add(new Owned(path, FileIdentity.of(attributes), attributes.isDirectory()));
   }
 
   private static void removeContent(Path directory, Object identity, List<Owned> owned)
@@ -219,8 +219,8 @@ final class CaptureWorkspace implements AutoCloseable {
   }
 
   /**
-   * A real directory, never a link. Some file systems (network shares, cloud-synced folders) have
-   * no file key: the replacement check then compares nothing rather than refusing every capture.
+   * A real directory, never a link. Its identity comes from {@link FileIdentity}, which also works
+   * where the file system has no file key (every Windows volume).
    */
   private static BasicFileAttributes requireDirectory(Path path) throws IOException {
     var attributes = attributes(path);
@@ -241,7 +241,7 @@ final class CaptureWorkspace implements AutoCloseable {
   }
 
   private static void requireIdentity(Path path, Object identity) throws IOException {
-    if (!Objects.equals(identity, attributes(path).fileKey()))
+    if (!Objects.equals(identity, FileIdentity.of(attributes(path))))
       throw new IOException("Scratch entry replaced");
   }
 

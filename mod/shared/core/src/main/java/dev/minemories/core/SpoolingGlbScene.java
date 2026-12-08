@@ -118,12 +118,7 @@ public final class SpoolingGlbScene implements AutoCloseable {
     directory =
         Files.createTempDirectory(
             temporaryParent.toAbsolutePath().normalize(), ".minemories-spool-");
-    Object identity = attributes(directory).fileKey();
-    if (identity == null) {
-      Files.delete(directory);
-      throw new IOException("Spool filesystem must provide file identities");
-    }
-    directoryIdentity = identity;
+    directoryIdentity = FileIdentity.of(attributes(directory));
   }
 
   /** Per-chunk facts of everything added so far. */
@@ -357,6 +352,12 @@ public final class SpoolingGlbScene implements AutoCloseable {
             GlbCategory.values().length + lights.size(),
             parts.size() * 4,
             layout.segments.size());
+        long vertexTotal = 0, indexTotal = 0;
+        for (Part part : parts.values()) {
+          vertexTotal += part.vertices;
+          indexTotal += part.indexCount;
+        }
+        GlbLimits.checkGeometry(vertexTotal, indexTotal);
         json = create("scene-json");
         try (JsonSink sink = new JsonSink()) {
           writeJson(sink);
@@ -555,9 +556,7 @@ public final class SpoolingGlbScene implements AutoCloseable {
     peakOpenFiles = Math.max(peakOpenFiles, streams.size() + 1);
     Files.createFile(file);
     try {
-      Object identity = attributes(file).fileKey();
-      if (identity == null) throw new IOException("Spool filesystem must provide file identities");
-      StoredFile stored = new StoredFile(file, identity);
+      StoredFile stored = new StoredFile(file, FileIdentity.of(attributes(file)));
       files.add(stored);
       return stored;
     } catch (IOException error) {
@@ -627,7 +626,8 @@ public final class SpoolingGlbScene implements AutoCloseable {
 
   private void directoryIntact() throws IOException {
     BasicFileAttributes attributes = attributes(directory);
-    if (!attributes.isDirectory() || !Objects.equals(directoryIdentity, attributes.fileKey())) {
+    if (!attributes.isDirectory()
+        || !Objects.equals(directoryIdentity, FileIdentity.of(attributes))) {
       throw new IOException("GLB spool directory changed");
     }
   }
@@ -635,7 +635,7 @@ public final class SpoolingGlbScene implements AutoCloseable {
   private static void verify(StoredFile file, boolean size) throws IOException {
     BasicFileAttributes attributes = attributes(file.path);
     if (!attributes.isRegularFile()
-        || !Objects.equals(file.identity, attributes.fileKey())
+        || !Objects.equals(file.identity, FileIdentity.of(attributes))
         || (size && attributes.size() != file.bytes)) {
       throw new IOException("GLB spool file changed");
     }

@@ -128,3 +128,101 @@ test('a failure reason and an HTTP refusal split issues; reports without them ke
 		count: 5,
 	})
 })
+
+test('one failure is one issue whatever the line numbers; a refusal reason or a detail makes another', async () => {
+	const { diagnosticFingerprint } = await import('./diagnostics-store')
+	const base = report(Date.now())
+	const frames = (thread: object) => [
+		{ className: 'dev.minemories.core.SpoolingGlbScene', methodName: '<init>' },
+		{ className: 'dev.minemories.client.QueuedGlbCapture', methodName: 'run' },
+		{ className: 'java.lang.Thread', methodName: 'run', ...thread },
+	]
+	// The two production groups of 19 November and 1 December 2026: one JDK gave Thread.java:1583, the other no line.
+	const bare = { ...base, exception: { ...base.exception, frames: frames({}) } }
+	const lined = {
+		...base,
+		exception: { ...base.exception, frames: frames({ fileName: 'Thread.java', lineNumber: 1583 }) },
+	}
+	expect(diagnosticFingerprint(lined)).toBe(diagnosticFingerprint(bare))
+	// Our own lines move with every release.
+	const released = {
+		...base,
+		exception: {
+			...base.exception,
+			frames: [
+				{
+					className: 'dev.minemories.core.SpoolingGlbScene',
+					methodName: '<init>',
+					fileName: 'SpoolingGlbScene.java',
+					lineNumber: 121,
+				},
+				...frames({}).slice(1),
+			],
+		},
+	}
+	expect(diagnosticFingerprint(released)).toBe(diagnosticFingerprint(bare))
+	expect(diagnosticFingerprint({ ...bare, context: { detail: 'glb_limit_geometry_bytes' } })).not.toBe(
+		diagnosticFingerprint(bare)
+	)
+
+	const refused = (reason?: string) =>
+		diagnosticFingerprint({
+			...base,
+			phase: 'upload',
+			context: {
+				http: {
+					request: 'complete',
+					attempts: 1,
+					status: 400,
+					error: 'invalid_glb_or_checksum',
+					...(reason ? { reason } : {}),
+				},
+			},
+		})
+	expect(refused('glb_geometry_bytes')).not.toBe(refused('checksum_mismatch'))
+	expect(refused('glb_geometry_bytes')).not.toBe(refused())
+})
+test('a crash is keyed from its first Minemories frame, not from the loader plumbing above it', async () => {
+	const { diagnosticFingerprint } = await import('./diagnostics-store')
+	const plumbing = (method: string) => ({ className: 'net.neoforged.fml.ModLoader', methodName: method })
+	const ours = { className: 'dev.minemories.client.ClientRuntime', methodName: 'tick' }
+	const crash = (frames: object[]): ModDiagnostic => ({
+		...report(Date.now()),
+		phase: 'crash',
+		exception: { type: 'java.lang.IllegalStateException', frames: frames as ModDiagnostic['exception']['frames'] },
+	})
+	const five = ['a', 'b', 'c', 'd', 'e'].map(plumbing)
+	const otherFive = ['v', 'w', 'x', 'y', 'z'].map(plumbing)
+	// Same Minemories failure reached through different plumbing: one issue.
+	expect(diagnosticFingerprint(crash([...five, ours]))).toBe(diagnosticFingerprint(crash([...otherFive, ours])))
+	// Third-party crashes have no frame of ours and keep their top frames.
+	expect(diagnosticFingerprint(crash(five))).not.toBe(diagnosticFingerprint(crash(otherFive)))
+	expect(diagnosticFingerprint(crash(five))).not.toBe(diagnosticFingerprint(crash([...five, ours])))
+})
+test('the contract accepts Forge, Fabric and Quilt frames, the capture kind and the origin', async () => {
+	const { storedDiagnostic: diagnosticReport } = await import('@minemories/api-contract')
+	const base = report(Date.now())
+	for (const className of [
+		'net.fabricmc.loader.impl.launch.knot.KnotClient',
+		'net.minecraftforge.fml.ModLoader',
+		'org.quiltmc.loader.impl.launch.knot.Knot',
+	])
+		expect(
+			diagnosticReport.safeParse({
+				...base,
+				exception: { ...base.exception, frames: [{ className, methodName: 'main' }] },
+			}).success
+		).toBe(true)
+	expect(
+		diagnosticReport.safeParse({
+			...base,
+			exception: { ...base.exception, frames: [{ className: 'com.example.OtherMod', methodName: 'main' }] },
+		}).success
+	).toBe(false)
+	const context = { capture: { kind: 'afk', writer: 'spool', mode: 'around', radius: 32 }, origin: 'minemories' }
+	expect(diagnosticReport.safeParse({ ...base, context }).success).toBe(true)
+	expect(diagnosticReport.safeParse({ ...base, context: { capture: { ...context.capture, x: 12 } } }).success).toBe(
+		false
+	)
+	expect(diagnosticReport.safeParse({ ...base, context: { origin: 'unknown' } }).success).toBe(false)
+})

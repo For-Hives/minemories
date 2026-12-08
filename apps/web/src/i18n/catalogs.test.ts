@@ -66,16 +66,20 @@ test('a retired regional catalogue cannot be loaded', async () => {
 test('Russian and Polish capture counters follow CLDR rather than an English singular/plural rule', async () => {
 	await Promise.all((['ru', 'pl', 'ja', 'ko', 'de'] as const).map(loadLocale))
 	expect([1, 2, 5, 21].map(count => formatCaptureCount('ru', count))).toEqual([
-		'1 снимок',
-		'2 снимка',
-		'5 снимков',
-		'21 снимок',
+		'1 воспоминание',
+		'2 воспоминания',
+		'5 воспоминаний',
+		'21 воспоминание',
 	])
-	expect([1, 2, 5].map(count => formatCaptureCount('pl', count))).toEqual(['1 zrzut', '2 zrzuty', '5 zrzutów'])
-	expect(formatCaptureCount('ja', 2)).toBe('キャプチャ2件')
-	expect(formatCaptureCount('ko', 2)).toBe('캡처 2개')
-	expect(formatCaptureCount('de', 1)).toBe('1 Aufnahme')
-	expect(formatCaptureCount('de', 2)).toBe('2 Aufnahmen')
+	expect([1, 2, 5].map(count => formatCaptureCount('pl', count))).toEqual([
+		'1 wspomnienie',
+		'2 wspomnienia',
+		'5 wspomnień',
+	])
+	expect(formatCaptureCount('ja', 2)).toBe('思い出2件')
+	expect(formatCaptureCount('ko', 2)).toBe('추억 2개')
+	expect(formatCaptureCount('de', 1)).toBe('1 Erinnerung')
+	expect(formatCaptureCount('de', 2)).toBe('2 Erinnerungen')
 })
 
 test('concurrent requests share one catalogue download and unknown interpolation keys stay readable', async () => {
@@ -115,12 +119,8 @@ const germanPronounSie: Record<string, string> = {
 	'The CurseForge app is the simplest: it adds Fabric API on its own.': '“Sie fügt” refers to the CurseForge app.',
 	'It then goes to your gallery on its own.': '“Sie landet” refers to the capture.',
 	'It will show up here.': '“Sie erscheint” refers to the capture.',
-	'It lands in the export folder of your home folder: capture.glb is the latest, and every dated memory is in history.':
-		'“Sie landet” refers to the memory.',
 	'End portals and End gateways are saved instead of leaving a hole, as a still image of the portal, on every supported Minecraft version.':
 		'“Sie erscheinen” refers to the portals.',
-	'Your players don’t get a playable copy of your world, just a 3D scene of their corner.':
-		'“Sie behalten” refers to the players.',
 }
 
 test('the German catalogue speaks to the player with “du”', async () => {
@@ -134,16 +134,10 @@ test('the German catalogue speaks to the player with “du”', async () => {
 		expect(message, key).not.toMatch(/\bSie\b/)
 })
 
-// Plural "you": the group playing together, not a formal address to one player.
-const russianPluralYou = new Set([
-	'Minemories is a Minecraft Java mod that keeps a 3D copy of the area around you: your house, your village, your group’s base. You can walk around it in your browser, even after the server is gone.',
-])
-
 test('the Russian catalogue speaks to the player with “ты”', async () => {
 	const load = catalogs['./locales/ru.json']
 	if (!load) throw new Error('Missing locale catalogue')
 	const catalog = await load()
-	for (const key of russianPluralYou) expect(catalog[key], key).toMatch(/ваш/u)
-	for (const [key, message] of Object.entries(catalog).filter(([key]) => !russianPluralYou.has(key)))
+	for (const [key, message] of Object.entries(catalog))
 		expect(message, key).not.toMatch(/(?<!\p{L})(?:вы|вас|вам|вами|ваш\p{L}*)(?!\p{L})/iu)
 })

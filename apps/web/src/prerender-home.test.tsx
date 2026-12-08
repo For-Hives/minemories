@@ -8,18 +8,20 @@ test('the prerendered home page holds the whole site and the film markup, with n
 	expect(html).not.toContain('<!--$!-->')
 	// the site, in French (the prerender language), readable without JavaScript
 	expect(html).toContain('<h1')
-	expect(html).toContain('Il y a des soirs qu’on aimerait garder.')
+	// the h1 stands alone: no kicker above it
+	expect(html).not.toContain('mc-hero__kicker')
 	expect(html).toMatch(/<h1[^>]*>Garde tes constructions Minecraft en 3D<\/h1>/)
 	// the facts of the landing: every published Minecraft version (never a range), the M menu button and the three questions (no guarantees line)
 	expect(html).toContain('Minecraft Java 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11')
 	expect(html).toContain('26.3 expérimentale')
 	expect(html).toContain('Fabric, Forge, NeoForge · solo et serveurs · bêta')
 	expect(html).not.toContain('Pas besoin d’être admin · Ton monde reste intact')
-	// under the server-closing clip: the capture stays on the PC, sending it is the player's choice
-	expect(html).toContain('La capture est enregistrée sur ton ordinateur.')
+	// under the server-closing clip: the memory stays on the PC, sending it is the player's choice
+	expect(html).toContain('Le souvenir reste sur ton ordi.')
 	expect(html).toContain('Appuie sur M → Prendre un souvenir.')
-	// the pictures of the steps and of the share and server-closing sections: real footage with French captions, the clips as poster frames only
-	expect(html).toContain('Choisis l’heure, du matin au coucher du soleil')
+	// the pictures of the steps and of the share and server-closing sections: real footage without captions repeating their section, the clips as poster frames only
+	expect(html).not.toContain('mm-clip__caption')
+	expect(html).not.toContain('❤️')
 	expect(html).toContain('/hero/illus/postcard-hd.webp')
 	for (const clip of ['menu-fr', 'menu-en', 'viewer-time', 'walk', 'game-browser'])
 		expect(html).toContain(`/hero/clips/${clip}.webp`)
@@ -32,7 +34,7 @@ test('the prerendered home page holds the whole site and the film markup, with n
 	expect(html).not.toContain('1.21.1 · NeoForge')
 	// the full trademark notice in the footer, and the connection path through the M menu
 	expect(html).toContain(
-		'Minemories n’est pas un produit officiel Minecraft. Ni approuvé par Mojang ou Microsoft, ni associé à eux.'
+		'Minemories n’est pas un produit officiel Minecraft. Pas approuvé par Mojang ni Microsoft, et sans lien avec eux.'
 	)
 	expect(html).not.toContain('/minemories pair')
 	for (const id of ['id="steps"', 'id="share"', 'id="faq"', 'id="words"']) expect(html, id).toContain(id)
@@ -97,8 +99,8 @@ test('the landing’s facts and cards follow a language change made by the film�
 		'Minecraft Java 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11 · 26.3 experimental · Fabric, Forge, NeoForge · single player and servers · beta',
 	])
 	const text = document.body.textContent ?? ''
-	expect(text).toContain('The mod keeps a 3D copy of the spot where you play.')
-	expect(text).toContain('How do I keep my base?')
+	expect(text).toContain('The mod saves the spot where you play.')
+	expect(text).toContain('Before your server closes')
 	expect(text).toContain('Press M → Take a memory. Or go AFK for 5 minutes: the mod takes one for you.')
 	expect(text).toContain('Show your base to your friends')
 	document.body.innerHTML = ''

@@ -25,36 +25,39 @@ export function plannedFrames(sizes: readonly number[], budget: LoadBudget = DEF
 export class RestorationNeeded extends Error {}
 
 export interface WorldLoaderOptions<F> {
-	concurrency: number
+	/** The capture the viewer opens on: loaded before any other, so it is on screen as soon as it is ready. */
+	first?: number
 	download(frame: F, signal: AbortSignal): Promise<File>
 	attach(frame: F, position: number, file: File, signal: AbortSignal): Promise<void>
 	onStatus(position: number, status: FrameStatus): void
 }
 
 /**
- * Downloads oldest first with bounded concurrency, then attaches captures one at a time so parsing never
- * competes with itself on the main thread. Cancellation stops every pending download and attachment.
+ * Loads one capture at a time: download, attach, then the next. The capture the viewer opens on goes first, the
+ * others follow oldest first. Several downloads at once made every capture slow and many of them fail, and
+ * nothing showed until a whole batch had arrived. Cancellation stops the pending download and attachment.
  */
 export class WorldLoader<F> {
 	private readonly controller = new AbortController()
 	private readonly queue: number[] = []
-	private active = 0
-	private attaching: Promise<void> = Promise.resolve()
+	private busy = false
 
 	constructor(
 		private readonly frames: readonly F[],
 		planned: readonly boolean[],
 		private readonly options: WorldLoaderOptions<F>
 	) {
+		const first = options.first
+		if (first !== undefined && planned[first]) this.queue.push(first)
 		for (const [position, wanted] of planned.entries()) {
-			if (wanted) this.queue.push(position)
+			if (wanted && position !== first) this.queue.push(position)
 			options.onStatus(position, wanted ? 'waiting' : 'skipped')
 		}
 	}
 
 	start(): void {
-		while (this.active < this.options.concurrency && this.queue.length > 0 && !this.controller.signal.aborted)
-			this.run(this.queue.shift() as number)
+		if (this.busy || this.queue.length === 0 || this.controller.signal.aborted) return
+		this.run(this.queue.shift() as number)
 	}
 
 	retry(position: number): void {
@@ -72,28 +75,22 @@ export class WorldLoader<F> {
 	private run(position: number): void {
 		const signal = this.controller.signal,
 			frame = this.frames[position] as F
-		this.active++
+		this.busy = true
 		this.options.onStatus(position, 'loading')
 		void this.options
 			.download(frame, signal)
-			.then(file => this.attach(frame, position, file, signal))
+			.then(file => {
+				signal.throwIfAborted()
+				return this.options.attach(frame, position, file, signal)
+			})
 			.then(
 				() => this.report(position, 'ready'),
 				error => this.report(position, error instanceof RestorationNeeded ? 'archived' : 'failed')
 			)
 			.finally(() => {
-				this.active--
+				this.busy = false
 				this.start()
 			})
-	}
-
-	private attach(frame: F, position: number, file: File, signal: AbortSignal): Promise<void> {
-		const attached = this.attaching.then(() => {
-			signal.throwIfAborted()
-			return this.options.attach(frame, position, file, signal)
-		})
-		this.attaching = attached.catch(() => undefined)
-		return attached
 	}
 
 	private report(position: number, status: FrameStatus): void {
