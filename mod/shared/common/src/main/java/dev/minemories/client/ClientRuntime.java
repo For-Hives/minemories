@@ -590,6 +590,7 @@ public final class ClientRuntime {
           > 0) return;
       afkDiagnostics = PairingClient.beginCaptureDiagnostics();
       int radius = afkRadius(mc, CAPTURES.settings);
+      afkDiagnostics.capture("afk", "spool", "around", radius);
       CAPTURES.job = new ProgressiveGameCapture(mc, CAPTURES.settings, resourceEpoch, radius);
       LOGGER.info(
           "AFK progressive capture started (paused={}, radius={}, stored={})",
@@ -1330,6 +1331,11 @@ public final class ClientRuntime {
     long sx = (long) max.getX() - min.getX() + 1,
         sy = (long) max.getY() - min.getY() + 1,
         sz = (long) max.getZ() - min.getZ() + 1;
+    diagnostics.capture(
+        "manual",
+        "memory",
+        selection ? "selection" : "around",
+        (int) Math.min(4096, Math.max(sx, sz) / 2));
     if (sx > 257 || sy > 1024 || sz > 257 || sx * sy * sz > 70_000_000L) {
       captureFailure = I18n.get("minemories.chat.too_large");
       tell(captureFailure);
@@ -1445,11 +1451,20 @@ public final class ClientRuntime {
       diagnostics.failed(e);
       GlbLimitException limit = glbLimit(e);
       if (limit == null) say("minemories.chat.memory_failed");
-      else say("minemories.chat.memory_too_varied");
+      else say(limitMessage(limit));
       LOGGER.error("Capture export failed", e);
       return 0;
     }
     return 1;
+  }
+
+  /** Too much geometry means a smaller area; any other limit means a less varied one. */
+  static String limitMessage(GlbLimitException limit) {
+    return switch (limit.limit()) {
+      case "accessor-elements", "draw-elements", "geometry-bytes" ->
+          "minemories.chat.memory_too_large";
+      default -> "minemories.chat.memory_too_varied";
+    };
   }
 
   /** The online limit a failed capture went over, if that is why it failed. */

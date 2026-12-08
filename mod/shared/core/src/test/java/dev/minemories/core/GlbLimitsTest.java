@@ -52,5 +52,39 @@ class GlbLimitsTest {
     assertEquals(4096, GlbLimits.PRIMITIVES);
     assertEquals(4096, GlbLimits.NODES);
     assertEquals(16_384, GlbLimits.ENTRIES);
+    assertEquals(32_000_000, GlbLimits.ACCESSOR_ELEMENTS);
+    assertEquals(32_000_000, GlbLimits.DRAW_ELEMENTS);
+    assertEquals(256 * 1024 * 1024, GlbLimits.GEOMETRY_BYTES);
+  }
+
+  @Test
+  void geometryIsCountedTheWayTheApiCountsIt() throws GlbLimitException {
+    // Four vertices and six indices per quad: 152 float-expanded bytes, 18 accessor elements.
+    long quads = GlbLimits.GEOMETRY_BYTES / 152;
+    GlbLimits.checkGeometry(quads * 4, quads * 6);
+    var bytes =
+        assertThrows(
+            GlbLimitException.class,
+            () -> GlbLimits.checkGeometry((quads + 1) * 4, (quads + 1) * 6));
+    assertEquals("geometry-bytes", bytes.limit());
+    assertEquals((quads + 1) * 152, bytes.value());
+    assertEquals(GlbLimits.GEOMETRY_BYTES, bytes.maximum());
+
+    // Indices alone: the draw limit is reached before the two others.
+    GlbLimits.checkGeometry(0, GlbLimits.DRAW_ELEMENTS);
+    assertEquals(
+        "draw-elements",
+        assertThrows(
+                GlbLimitException.class,
+                () -> GlbLimits.checkGeometry(0, GlbLimits.DRAW_ELEMENTS + 1L))
+            .limit());
+
+    // Vertices alone: three accessors count each of them.
+    assertEquals(
+        "accessor-elements",
+        assertThrows(
+                GlbLimitException.class,
+                () -> GlbLimits.checkGeometry(GlbLimits.ACCESSOR_ELEMENTS / 3 + 1L, 0))
+            .limit());
   }
 }

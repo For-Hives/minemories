@@ -296,25 +296,31 @@ test('previous and next buttons step through captures and older captures can be 
 	expect(mocks.showWorld.mock.lastCall?.[0]).toHaveLength(2)
 })
 
-test('the loading screens wait for the capture on screen, not for a later one that arrived first', async () => {
+test('the capture on screen loads alone: nothing else is requested, and the loading screens wait for it', async () => {
 	delete document.documentElement.dataset.mmReady
 	let release!: () => void
 	const gate = new Promise<void>(resolve => {
 		release = resolve
 	})
+	const requested: string[] = []
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (url: string) => {
-			if (String(url).includes(frame(1).id)) await gate // the oldest capture, the one shown first, is the slowest
+			requested.push(String(url))
+			if (String(url).includes(frame(1).id)) await gate // the oldest capture, the one shown first
 			return new Response(new Uint8Array([1, 2, 3]))
 		})
 	)
 	mount()
-	await waitFor(() => expect(loaded()).toBe(2))
+	await waitFor(() => expect(requested.some(url => url.includes(frame(1).id))).toBe(true))
+	// Give a parallel loader every chance to ask for the two others.
+	await new Promise(resolve => setTimeout(resolve, 50))
+	expect(requested.filter(url => [frame(2).id, frame(3).id].some(id => url.includes(id)))).toEqual([])
+	expect(loaded()).toBe(0)
 	expect(document.documentElement.dataset.mmReady).toBeUndefined()
 	expect(document.querySelector('.mm-chunk')).not.toBeNull()
 	release()
-	await waitFor(() => expect(loaded()).toBe(3))
 	// The page signals ready on the render after the capture is drawn, not in the same tick.
 	await waitFor(() => expect(document.documentElement.dataset.mmReady).toBe('1'))
+	await waitFor(() => expect(loaded()).toBe(3))
 })

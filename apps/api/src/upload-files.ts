@@ -1,33 +1,46 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { glbChunk, glbJsonLength, validEmbeddedGltfValues } from '@minemories/api-contract/glb'
+import {
+	embeddedGltfRefusal,
+	type GlbRefusal,
+	glbChunk,
+	glbJsonLength,
+	MAX_GLB_JSON_BYTES,
+} from '@minemories/api-contract/glb'
 
 export const MAX_UPLOAD_BYTES = 450 * 1024 * 1024
 export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024
 
+/** Why a completed upload is refused: one fixed code per check, so a refusal is explained without the file. */
+export type UploadFileRefusal = GlbRefusal | 'glb_structure' | 'glb_json_too_large' | 'checksum_mismatch'
+
 /** Validate container, image headers and accessor values without loading the whole BIN. */
-export async function validateUploadFile(path: string, size: number, sha256: string): Promise<boolean> {
+export async function uploadFileRefusal(path: string, size: number, sha256: string): Promise<UploadFileRefusal | null> {
 	const file = await open(path, 'r')
 	try {
-		if ((await file.stat()).size !== size || size < 20 || size % 4 !== 0) return false
+		if ((await file.stat()).size !== size || size < 20 || size % 4 !== 0) return 'glb_structure'
 		const header = Buffer.alloc(20)
 		await file.read(header, 0, 20, 0)
 		const jsonSize = glbJsonLength(header, size)
-		if (jsonSize === null) return false
+		if (jsonSize === null) {
+			// The JSON chunk length is the fourth word of a GLB header.
+			const declared = header.readUInt32LE(12)
+			return declared > MAX_GLB_JSON_BYTES && declared <= size - 20 ? 'glb_json_too_large' : 'glb_structure'
+		}
 		const json = Buffer.alloc(jsonSize)
 		await file.read(json, 0, jsonSize, 20)
 		const binary = await validChunks(file, 20 + jsonSize, size)
-		if (binary === false) return false
-		const valid = await validEmbeddedGltfValues(json, binary.length, async (_buffer, offset, length) => {
+		if (binary === false) return 'glb_structure'
+		const refusal = await embeddedGltfRefusal(json, binary.length, async (_buffer, offset, length) => {
 			const bytes = Buffer.alloc(length)
 			const { bytesRead } = await file.read(bytes, 0, length, binary.offset + offset)
 			return bytesRead === length ? bytes : null
 		})
-		if (!valid) return false
+		if (refusal) return refusal
 		const hash = createHash('sha256')
 		for await (const chunk of createReadStream(path)) hash.update(chunk)
-		return hash.digest('hex') === sha256
+		return hash.digest('hex') === sha256 ? null : 'checksum_mismatch'
 	} finally {
 		await file.close()
 	}

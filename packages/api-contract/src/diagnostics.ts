@@ -2,8 +2,11 @@ import { oc } from '@orpc/contract'
 import * as z from 'zod'
 
 export const DIAGNOSTIC_BODY_BYTES = 16 * 1024
+// The namespaces the mod keeps (`DiagnosticReport.SAFE_NAMESPACES`); a `scripts/mod` test keeps both lists equal.
+// Until December 2026 the three Forge, Fabric and Quilt namespaces were missing here: a report with one loader
+// frame was refused (400) and dropped by the mod, so most Fabric and Forge crashes never arrived.
 const javaClass =
-	/^(?:dev\.minemories|net\.minecraft|net\.neoforged|com\.mojang|java|javax|com\.google\.gson)\.[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/
+	/^(?:dev\.minemories|net\.minecraft|net\.neoforged|net\.minecraftforge|net\.fabricmc|org\.quiltmc|com\.mojang|java|javax|com\.google\.gson)\.[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/
 const javaMethod = /^(?:[A-Za-z_$][A-Za-z0-9_$]*|<init>|<clinit>)$/
 const javaFile = /^[A-Za-z_$][A-Za-z0-9_$]*\.java$/
 export const diagnosticPhase = z.enum(['capture', 'upload', 'pairing', 'crash', 'error'])
@@ -41,6 +44,8 @@ export const diagnosticHttp = z.strictObject({
 	attempts: z.number().int().min(1).max(3),
 	status: z.number().int().min(100).max(599).optional(),
 	error: code.optional(),
+	/** Which check refused the file when `error` covers several (`glb_geometry_bytes`, `checksum_mismatch`, …). */
+	reason: code.optional(),
 	retryAfterSeconds: z.number().int().min(0).max(86_400).optional(),
 })
 /** Typed, bounded context only: never a message, a path, a name or a free-form string. */
@@ -62,6 +67,20 @@ export const diagnosticContext = z.strictObject({
 			chunks: z.number().int().min(0).max(100_000),
 		})
 		.optional(),
+	/** What kind of capture failed. `radius` is half of its widest horizontal side, in blocks; never a position. */
+	capture: z
+		.strictObject({
+			kind: z.enum(['manual', 'afk']),
+			writer: z.enum(['memory', 'spool']),
+			mode: z.enum(['around', 'selection']),
+			radius: z.number().int().min(0).max(4096),
+		})
+		.optional(),
+	/**
+	 * Whether any frame of the failure, over its whole cause chain, is Minemories code. `other` marks a crash of
+	 * the game, the loader or another mod that the crash hook only witnessed.
+	 */
+	origin: z.enum(['minemories', 'other']).optional(),
 	/** Classified reason of the failure (e.g. `scratch_symlink`), set where the failure is raised. */
 	detail: code.optional(),
 	/** Types of the wrapping exceptions, outermost first, the root cause excluded. */
@@ -148,6 +167,7 @@ export const diagnosticsContract = {
 			z.object({
 				state: z.enum(['all', ...diagnosticIssueState.options]).default('open'),
 				phase: diagnosticPhase.optional(),
+				origin: z.enum(['minemories', 'other']).optional(),
 				source: z.enum(['mod', 'api']).optional(),
 				version: version.optional(),
 				page,

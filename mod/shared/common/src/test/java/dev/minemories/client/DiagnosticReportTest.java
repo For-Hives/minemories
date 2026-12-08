@@ -367,6 +367,102 @@ class DiagnosticReportTest {
   }
 
   @Test
+  void namesTheOnlineLimitACaptureWentOver() {
+    Throwable error =
+        new java.util.concurrent.CompletionException(
+            new dev.minemories.core.GlbLimitException("geometry-bytes", 2, 1));
+    assertEquals(
+        "glb_limit_geometry_bytes",
+        content(report(error, null)).getAsJsonObject("context").get("detail").getAsString());
+  }
+
+  @Test
+  void saysWhetherMinemoriesCodeIsInTheFailureEvenBelowTheReportedFrames() {
+    StackTraceElement vanilla =
+        new StackTraceElement("net.minecraft.client.Minecraft", "tick", "Minecraft.java", 1);
+    StackTraceElement ours =
+        new StackTraceElement("dev.minemories.client.ClientRuntime", "tick", null, -1);
+
+    // A crash of the game or another mod: the hook only witnessed it.
+    Throwable foreign = new IllegalStateException("private");
+    foreign.setStackTrace(new StackTraceElement[] {vanilla, vanilla});
+    assertEquals(
+        "other",
+        content(report(foreign, null)).getAsJsonObject("context").get("origin").getAsString());
+
+    // Our frame sits under more frames than a report carries.
+    StackTraceElement[] deep = new StackTraceElement[DiagnosticReport.MAX_FRAMES + 40];
+    java.util.Arrays.fill(deep, vanilla);
+    deep[deep.length - 1] = ours;
+    Throwable buried = new IllegalStateException("private");
+    buried.setStackTrace(deep);
+    DiagnosticReport value = report(buried, null);
+    assertEquals(DiagnosticReport.MAX_FRAMES, frames(value).size());
+    assertEquals(
+        "minemories", content(value).getAsJsonObject("context").get("origin").getAsString());
+
+    // Our frame is in a wrapper, not in the root cause that gives the reported frames.
+    Throwable wrapper = new RuntimeException("private", foreign);
+    wrapper.setStackTrace(new StackTraceElement[] {ours});
+    JsonObject wrapped = content(report(wrapper, null)).getAsJsonObject("context");
+    assertEquals("minemories", wrapped.get("origin").getAsString());
+    assertEquals(
+        "minemories",
+        DiagnosticReport.restore(report(wrapper, null).payload(), Instant.now())
+            .getAsJsonObject("report")
+            .getAsJsonObject("context")
+            .get("origin")
+            .getAsString());
+  }
+
+  @Test
+  void keepsTheKindOfCaptureWithinBoundsAndRestoresIt() {
+    DiagnosticReport value =
+        DiagnosticReport.create(
+            DiagnosticReport.Phase.CAPTURE,
+            VERSIONS,
+            CORRELATION,
+            new IllegalStateException(),
+            List.of(),
+            DiagnosticReport.Context.EMPTY.withCapture(
+                new DiagnosticReport.Capture("afk", "spool", "around", 99_999)));
+    JsonObject capture = content(value).getAsJsonObject("context").getAsJsonObject("capture");
+    assertEquals("afk", capture.get("kind").getAsString());
+    assertEquals("spool", capture.get("writer").getAsString());
+    assertEquals("around", capture.get("mode").getAsString());
+    assertEquals(4096, capture.get("radius").getAsInt());
+    assertEquals(
+        capture,
+        DiagnosticReport.restore(value.payload(), Instant.now())
+            .getAsJsonObject("report")
+            .getAsJsonObject("context")
+            .getAsJsonObject("capture"));
+    assertEquals(0, new DiagnosticReport.Capture("manual", "memory", "selection", -4).radius());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new DiagnosticReport.Capture("timer", "spool", "around", 1));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new DiagnosticReport.Capture("afk", "disk", "around", 1));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new DiagnosticReport.Capture("afk", "spool", "everywhere", 1));
+
+    // A stored report with a capture kind this version does not know loses only that field.
+    JsonObject payload = value.payload();
+    payload
+        .getAsJsonObject("report")
+        .getAsJsonObject("context")
+        .getAsJsonObject("capture")
+        .addProperty("kind", "timer");
+    assertFalse(
+        DiagnosticReport.restore(payload, Instant.now())
+            .getAsJsonObject("report")
+            .getAsJsonObject("context")
+            .has("capture"));
+  }
+
+  @Test
   void reportsEnvironmentCauseChainAndTheCodeAFailureNamesItself() {
     Throwable error = new IllegalStateException("outer", new Reasoned());
     JsonObject context = content(report(error, null)).getAsJsonObject("context");
@@ -386,7 +482,8 @@ class DiagnosticReportTest {
     DiagnosticReport.Context collected =
         DiagnosticReport.Context.EMPTY
             .withHttp(
-                new DiagnosticReport.Http("complete", 9, 400, "invalid_glb_or_checksum", 99_999))
+                new DiagnosticReport.Http(
+                    "complete", 9, 400, "invalid_glb_or_checksum", "glb_geometry_bytes", 99_999))
             .withUpload(new DiagnosticReport.Upload(-5, 4_194_304, 3))
             .withDetail("Not A Code");
     DiagnosticReport value =
@@ -403,6 +500,8 @@ class DiagnosticReportTest {
     assertEquals(3, http.get("attempts").getAsInt());
     assertEquals(400, http.get("status").getAsInt());
     assertEquals("invalid_glb_or_checksum", http.get("error").getAsString());
+    assertEquals("glb_geometry_bytes", http.get("reason").getAsString());
+    assertNull(new DiagnosticReport.Http("complete", 1, 400, "a", "Not A Code", -1).reason());
     assertEquals(86_400, http.get("retryAfterSeconds").getAsLong());
     assertEquals(0, context.getAsJsonObject("upload").get("sizeBytes").getAsLong());
     assertFalse(context.has("detail"));

@@ -69,7 +69,7 @@ test('columnOf follows the shared spec', () => {
 	assert.equal(columnOf(null, NOW), null)
 	assert.equal(columnOf(issue({ title: 'Dependency Dashboard', labels: [], user: { type: 'Bot' } }), NOW), null)
 	assert.equal(columnOf(issue({ user: { type: 'User' } }), NOW), 'planned')
-	assert.equal(columnOf(issue({ state_reason: undefined, state: 'closed', closed_at: iso(NOW) })), 'done')
+	assert.equal(columnOf(issue({ state_reason: undefined, state: 'closed', closed_at: iso(Date.now()) })), 'done')
 })
 
 /** Shared with apps/api/src/roadmap.test.ts: both readers must give players exactly these titles. */

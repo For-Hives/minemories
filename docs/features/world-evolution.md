@@ -56,7 +56,7 @@ have geometry in its chunk column (16 × 16, absolute coordinates).
 | Point | Choice |
 | --- | --- |
 | Transfer | File routes (private, shared, public) compress with GZIP level 4 **as a stream** when the client accepts it; no capture is held fully in memory. Measured: ~7.7× fewer bytes on GLBs from the real writer. |
-| Order | Downloads from oldest to newest, 3 in parallel; a single decode/attach at a time so the main thread is not blocked. The first capture is displayed as soon as it is ready. |
+| Order | One capture at a time: download, decode and attach, then the next. The capture the world opens on (the link's, else the oldest loaded) goes first and is displayed as soon as it is ready; the others follow from oldest to newest. Until December 2026 three were downloaded in parallel, which made every capture slow and many of them fail on worlds with a lot of captures. |
 | Budget | At most 256 captures and 768 MiB decompressed; beyond that, the most recent ones are kept (the current state of the world matters most) and the page says so. The API returns at most 512 metadata entries per world. |
 | Composition | Triangles sorted once per chunk on load; each step copies contiguous index ranges (per-triangle tests only in partially covered chunks). A capture is only recomputed if the set of its visible newer captures changes. |
 | GPU | A single index buffer per primitive, rewritten over the useful range (`addUpdateRange`); an empty primitive is hidden (no draw call). Fully covered captures therefore cost nothing to render. |
