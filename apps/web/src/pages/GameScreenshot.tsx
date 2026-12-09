@@ -3,8 +3,8 @@ import { T, useI18n } from '../i18n/I18n'
 /**
  * Real in-game screenshots of the guide, taken by the Fabric 1.21.11 client game test
  * (mod/1.21.11/fabric/src/gametest/.../GuideScreenshotsGameTest.java). Refresh them whenever the mod's
- * button, menu or command changes: see src/assets/tutorial/game/README.md. The pause-menu and command shots are no
- * longer shown: the Minemories button left the pause menu for Options, and the guide no longer teaches the command.
+ * menu or command changes: see src/assets/tutorial/game/README.md. The command shot is no longer shown (the guide no
+ * longer teaches the command); the pause-menu shot was removed, the Minemories button having left it for Options.
  */
 interface Shot {
 	file: string

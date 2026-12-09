@@ -50,7 +50,7 @@ On first launch, Gradle downloads the game dependencies; later launches only rec
 
 ## Mod interface
 
-In a world, open the pause menu and click **Minemories**; the button is also in the options screen. The **M** key, rebindable in the controls, opens the menu even when a modpack uses a custom pause menu. A player who is not signed in yet also gets, once per world join, a clickable chat message that opens this menu.
+In a world, press **M** (rebindable in the controls) to open the menu. It is also an icon in the Options screen, next to "Credits & Attribution". A player who is not signed in yet also gets, once per world join, a clickable chat message that opens this menu.
 
 The home screen is deliberately minimal: the connection status, the six-digit gallery code field (with a link to the website to find it) and three large icon actions: **Take a memory**, **Auto memories** (on by default) and **My memories** (local captures). The **Settings** button opens the advanced settings screen: API, local folder, local or selection export, AFK, storage, remote world, diagnostics, suggested areas and account sign-out. The defaults are described in [zero-configuration install](docs/features/first-run-defaults.md).
 
