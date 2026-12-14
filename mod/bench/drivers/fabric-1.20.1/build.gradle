@@ -1,4 +1,4 @@
-plugins { id 'dev.architectury.loom-remap' version '1.17.493' }
+plugins { id 'dev.architectury.loom-remap' version '1.17.495' }
 version = '1.0.0'
 group = 'dev.minemories'
 base { archivesName = 'zz-minemories-bench-driver' }
