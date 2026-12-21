@@ -586,19 +586,17 @@ app.get('/api/public/:id/file', async context => {
 
 app.get('/api/shared/:token/file', async context => {
 	context.header('Cache-Control', 'private, no-store')
-	const shared = getSharedMemory(context.req.param('token'), context.req.query('snapshot'))
+	// Read once: Hono 5 resolves `req.param()` against the outer middleware once the handler has returned,
+	// and the opening is recorded later, when the stream delivers its first chunk.
+	const token = context.req.param('token')
+	const snapshot = context.req.query('snapshot')
+	const sharedKey = () => getSharedMemory(token, snapshot)?.objectKey ?? null
+	const shared = getSharedMemory(token, snapshot)
 	if (!shared) return context.json({ error: 'memory_not_found' }, 404)
 
 	try {
-		const contents = await openAuthorizedCapture(
-			captureFiles,
-			() => getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null,
-			context.req.raw.signal,
-			() =>
-				recordCaptureOpening(
-					database,
-					getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null
-				)
+		const contents = await openAuthorizedCapture(captureFiles, sharedKey, context.req.raw.signal, () =>
+			recordCaptureOpening(database, sharedKey())
 		)
 		if (!contents) return context.json({ error: 'memory_not_found' }, 404)
 		const variant = await variantCapture(context.req.query('variant'), contents)
@@ -610,10 +608,7 @@ app.get('/api/shared/:token/file', async context => {
 			...encoded.headers,
 		})
 	} catch (error) {
-		const availability = archivedAvailability(
-			error,
-			() => getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null
-		)
+		const availability = archivedAvailability(error, sharedKey)
 		if (availability) return context.json({ error: 'memory_restoration_required', availability }, 202)
 		logApiFailure('shared_download_failed', context.get('correlationId'))
 		return context.json({ error: 'memory_storage_unavailable' }, 503)
@@ -635,15 +630,15 @@ app.get('/api/memories/:id/file', async context => {
 	const session = await auth.api.getSession({ headers: context.req.raw.headers })
 	if (!session) return context.json({ error: 'unauthorized' }, 401)
 
-	const memory = getMemoryFile(session.user.id, context.req.param('id'))
+	// Read once, see `/api/shared/:token/file`.
+	const id = context.req.param('id')
+	const memoryKey = () => getMemoryFile(session.user.id, id)?.object_key ?? null
+	const memory = getMemoryFile(session.user.id, id)
 	if (!memory) return context.json({ error: 'memory_not_found' }, 404)
 
 	try {
-		const contents = await openAuthorizedCapture(
-			captureFiles,
-			() => getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null,
-			context.req.raw.signal,
-			() => recordCaptureOpening(database, getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null)
+		const contents = await openAuthorizedCapture(captureFiles, memoryKey, context.req.raw.signal, () =>
+			recordCaptureOpening(database, memoryKey())
 		)
 		if (!contents) return context.json({ error: 'memory_not_found' }, 404)
 		const variant = await variantCapture(context.req.query('variant'), contents)
@@ -655,10 +650,7 @@ app.get('/api/memories/:id/file', async context => {
 			...encoded.headers,
 		})
 	} catch (error) {
-		const availability = archivedAvailability(
-			error,
-			() => getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null
-		)
+		const availability = archivedAvailability(error, memoryKey)
 		if (availability) return context.json({ error: 'memory_restoration_required', availability }, 202)
 		logApiFailure('memory_download_failed', context.get('correlationId'))
 		return context.json({ error: 'memory_storage_unavailable' }, 503)
