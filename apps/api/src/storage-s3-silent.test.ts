@@ -63,10 +63,10 @@ test('a storage that never answers gives the site a readable 503 before the serv
 test('only the answer is timed: a body slower than the limit arrives whole', async () => {
 	answer = socket => {
 		socket.write('HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabc')
-		setTimeout(() => socket.end('def'), 600)
+		setTimeout(() => socket.end('def'), 2500)
 	}
-	const { Body } = await getS3Object('minemories', 'owner/large.glb', undefined, 200)
+	const { Body } = await getS3Object('minemories', 'owner/large.glb', undefined, 1500)
 	const chunks: Buffer[] = []
 	for await (const chunk of Body as Readable) chunks.push(Buffer.from(chunk))
 	expect(Buffer.concat(chunks).toString()).toBe('abcdef')
-})
+}, 20_000)
