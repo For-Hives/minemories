@@ -2,7 +2,7 @@
 
 Renovate uses `renovate.json`. Bun dependencies, Gradle tooling, CI actions and images keep the recommended preset. PR #113 updates the Architectury Loom remapping tool from 1.17.487 to 1.17.493; this change is not native validation of a new loader.
 
-Since December 2026, patches and minors of the npm packages and CI actions merge on their own once every gate is green. A minor of a 0.x package, a Bun update, a major, the Gradle tooling and the Garage image wait for a person.
+Since December 2026, patches and minors of the npm packages and CI actions merge on their own once every gate is green. A minor of a 0.x package, a Bun update, a major, Better Auth, Polar, three, the AWS SDK, the Gradle tooling and the Garage image wait for a person.
 
 The four lookup failures reported in #4 came from runtime dependencies resolved as if they all lived on Maven Central:
 

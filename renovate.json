@@ -32,7 +32,7 @@
 	"packageRules": [
 		{
 			"description": "Site, API and CI: patches and minors merge on their own once every gate is green (Renovate waits for the checks itself, platformAutomerge is off). Gradle tooling is left out, because the nightly job builds the mod for the players from main; so are the compose files, because Garage stores the players' files. No limit on open pull requests: majors waiting for a review would take every slot.",
-			"matchManagers": ["npm", "github-actions"],
+			"matchManagers": ["bun", "github-actions"],
 			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
 			"automerge": true,
 			"prConcurrentLimit": 0
@@ -47,6 +47,12 @@
 		{
 			"description": "Bun runs the API in production (Railpack) and the checks do not build that image: read by a person.",
 			"matchPackageNames": ["bun"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "Not really covered by the checks: Better Auth migrates the production database at startup, Polar is only tested against a fake server, the look of the 3D rendering is not compared, and the AWS SDK carries the players' files. Read by a person.",
+			"matchPackageNames": ["better-auth", "@polar-sh/**", "three", "@types/three", "@aws-sdk/**"],
 			"automerge": false,
 			"addLabels": ["major"]
 		},
