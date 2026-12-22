@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
-import { GetObjectCommand, S3ServiceException } from '@aws-sdk/client-s3'
+import { S3ServiceException } from '@aws-sdk/client-s3'
 import { type ModIndex, modIndex, modJarName, modTargetId, modVersion } from '@minemories/api-contract'
 import { parseModPrefix, resolveObjectKey } from '@minemories/mod-storage'
 import { type Context, Hono } from 'hono'
 import { logApiFailure } from './safe-errors'
-import { s3Target } from './storage-s3'
+import { getS3Object } from './storage-s3'
 
 /** Mod JAR bucket, separate from user captures (same endpoint and same credentials). */
 export const modBucket = process.env.MOD_STORAGE_BUCKET || 'minemories-mods'
@@ -36,12 +36,8 @@ function missing(error: unknown) {
 /** S3 source for a mod bucket; the bucket is configurable for tests of a bucket shared with captures. */
 export function createS3ModSource(bucket = modBucket): ModObjectSource {
 	async function s3Body(key: string, signal?: AbortSignal) {
-		const { client } = s3Target()
 		try {
-			const response = await client.send(
-				new GetObjectCommand({ Bucket: bucket, Key: key }),
-				signal ? { abortSignal: signal } : {}
-			)
+			const response = await getS3Object(bucket, key, signal)
 			return response.Body instanceof Readable ? response : null
 		} catch (error) {
 			if (missing(error)) return null
