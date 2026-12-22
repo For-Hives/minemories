@@ -13,16 +13,7 @@ export interface GuideTarget {
 }
 
 export type StepId =
-	| 'version'
-	| 'loader'
-	| 'way'
-	| 'loader-install'
-	| 'app'
-	| 'download'
-	| 'place'
-	| 'check'
-	| 'connect'
-	| 'memory'
+	'version' | 'loader' | 'way' | 'loader-install' | 'app' | 'download' | 'place' | 'check' | 'connect' | 'memory'
 export const stepIds: readonly StepId[] = [
 	'version',
 	'loader',
