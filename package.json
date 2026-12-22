@@ -25,6 +25,7 @@
 		"web:dev": "bun run --filter @minemories/web dev",
 		"web:check": "biome check apps/web && bun run --filter @minemories/web typecheck && bun run --filter @minemories/web test:coverage",
 		"web:build": "bun run --filter @minemories/web bundle",
+		"web:e2e": "node scripts/e2e-web.mjs",
 		"web:smoke": "node scripts/smoke-web.mjs",
 		"hero:assets": "node scripts/hero-assets/cli.mjs",
 		"boot:screen": "node scripts/boot-screen/gen.mjs",
