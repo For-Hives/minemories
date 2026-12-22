@@ -16,6 +16,7 @@ jobs:
   # Decides which gates a change needs: a front-only pull request never starts the mod or the API (scripts/ci-scope.mjs).
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       web: ${{ steps.scope.outputs.web }}
       api: ${{ steps.scope.outputs.api }}
@@ -23,10 +24,10 @@ jobs:
       discord: ${{ steps.scope.outputs.discord }}
       deps: ${{ steps.scope.outputs.deps }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - name: Test the scope rules
@@ -41,8 +42,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Audit locked dependencies
         run: bun audit
@@ -51,8 +53,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Check the film assets and the build scripts
         run: |
@@ -60,18 +63,40 @@ jobs:
           node --test scripts/boot-screen/*.test.mjs scripts/brand/*.test.mjs scripts/build-web.test.mjs scripts/prerender-web.test.mjs scripts/smoke-web.test.mjs
       - name: Lint, typecheck and test the web app
         run: bun run web:check
-      - name: Build the web app
-        run: |
-          bun run hero:assets
-          node scripts/hero-assets/cli.mjs --check
-          bun run web:build
+
+  # The production build, opened in a browser: every public page, the signed-in journey and the console, on the production
+  # nginx configuration and a real local API (scripts/e2e-web.mjs). An API change runs it too: sessions, CORS and RPC meet here.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          node-version: '24'
+      - name: Install Chromium
+        working-directory: apps/web
+        run: bunx playwright install --with-deps --only-shell chromium
+      - name: Build the site and open its pages
+        run: bun run web:e2e
+      - name: Keep the traces of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces
+          path: work/e2e
+          if-no-files-found: ignore
+          retention-days: 7
 
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Lint, typecheck and test the API
         run: |
@@ -84,8 +109,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mod == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           java: 'true'
@@ -103,8 +129,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.discord == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - name: Lint and test the Discord sync scripts
         run: |
@@ -117,11 +144,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mod == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       cells: ${{ steps.cells.outputs.cells }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - name: List the matrix cells
@@ -131,16 +159,17 @@ jobs:
   mod-matrix:
     needs: mod-cells
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.mod-cells.outputs.cells) }}
     name: mod ${{ matrix.loader }} ${{ matrix.minecraft }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: |
@@ -150,7 +179,7 @@ jobs:
       # One Gradle cache per cell: with a single shared key, the first cell to finish saved only its own
       # dependencies, and the other cells downloaded theirs from Maven Central at once (HTTP 429).
       # A full set weighs about 7 GiB against GitHub's 10 GB, so only pushes to main save it; PRs read main's.
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: gradle-cache
         with:
           path: |
@@ -162,7 +191,7 @@ jobs:
         env:
           MINEMORIES_MOD_DIR: ${{ matrix.dir }}
         run: node scripts/gradle.mjs ":${{ matrix.project }}:build"
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -173,11 +202,12 @@ jobs:
   # The one check to read: green when every gate that had to run passed. A gate skipped because the change does not concern it counts as passed.
   quality:
     if: always()
-    needs: [changes, audit, web, api, mod, mod-cells, mod-matrix, discord]
+    needs: [changes, audit, web, e2e, api, mod, mod-cells, mod-matrix, discord]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Fail when a gate that had to run failed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - name: Every required gate passed
-        run: echo "web=${{ needs.web.result }} api=${{ needs.api.result }} mod=${{ needs.mod.result }} mod-matrix=${{ needs.mod-matrix.result }} discord=${{ needs.discord.result }} audit=${{ needs.audit.result }}"
+        run: echo "web=${{ needs.web.result }} e2e=${{ needs.e2e.result }} api=${{ needs.api.result }} mod=${{ needs.mod.result }} mod-matrix=${{ needs.mod-matrix.result }} discord=${{ needs.discord.result }} audit=${{ needs.audit.result }}"

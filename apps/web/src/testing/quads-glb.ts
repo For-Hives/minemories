@@ -1,7 +1,8 @@
 import { compressGlb } from '@minemories/api-contract/glb-meshopt'
 import { MeshoptEncoder } from 'meshoptimizer/encoder'
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/HxoAAAAASUVORK5CYII='
+/** One opaque pixel that a real browser decodes: the browser checks (e2e/) open this capture and serve this picture. */
+export const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4MS0AAAPYAa8DYzNiAAAAAElFTkSuQmCC'
 
 /** A row of quads with int16 positions (stride 8), 16-bit indices and an embedded PNG. */
 function quadsGlb(quads: number): Uint8Array {
