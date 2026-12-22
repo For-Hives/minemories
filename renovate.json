@@ -31,6 +31,12 @@
 	],
 	"packageRules": [
 		{
+			"description": "Renovate does not read bun.lock: without this, a new version already allowed by a ^ range is never proposed and the lockfile stays behind. Engines are left out: their ranges say what still works, not what is installed.",
+			"matchManagers": ["bun"],
+			"matchDepTypes": ["dependencies", "devDependencies"],
+			"rangeStrategy": "bump"
+		},
+		{
 			"description": "Site, API and CI: patches and minors merge on their own once every gate is green (Renovate waits for the checks itself, platformAutomerge is off). Gradle tooling is left out, because the nightly job builds the mod for the players from main; so are the compose files, because Garage stores the players' files. No limit on open pull requests: majors waiting for a review would take every slot.",
 			"matchManagers": ["bun", "github-actions"],
 			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
