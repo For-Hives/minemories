@@ -196,3 +196,40 @@ test('third-party crashes can be filtered out, including reports older than the 
 	expect(list()).toHaveLength(4)
 	f.database.close()
 })
+
+test('only a crash or a handled error can come from another mod', () => {
+	const f = fixture()
+	const { deviceId, permit } = f.add({
+		phase: 'crash',
+		exception: {
+			type: 'java.lang.AbstractMethodError',
+			frames: [{ className: 'net.neoforged.bus.ConsumerEventHandler', methodName: 'invoke' }],
+		},
+	})
+	// An old mod's own upload failure: the frames that name it were cut off.
+	f.add({
+		phase: 'upload',
+		exception: { type: 'java.net.ConnectException', frames: [{ className: 'java.net.Socket', methodName: 'connect' }] },
+	})
+	// An API error whose stack held no known source file.
+	const report: ApiDiagnostic = {
+		id: randomUUID(),
+		occurredAt: new Date().toISOString(),
+		source: 'api',
+		phase: 'upload',
+		versions: { api: '0.36.0-beta.1' },
+		correlationId: randomUUID(),
+		exception: { type: 'Error', frames: [] },
+		breadcrumbs: [],
+	}
+	expect(f.store.accept({ id: deviceId, userId: 'player' }, report, permit)).toBe('accepted')
+	const types = (origin: 'minemories' | 'other') =>
+		f.review.list('operator', { state: 'all', page: 0, origin }).items.map(item => item.lastReport.exception.type)
+	expect(types('other')).toEqual(['java.lang.AbstractMethodError'])
+	expect(types('minemories').sort()).toEqual(['Error', 'java.net.ConnectException'])
+	const crash = f.review.list('operator', { state: 'all', page: 0, phase: 'crash' }).items[0]
+	expect(crash?.origin).toBe('other')
+	expect(f.review.detail('operator', crash?.fingerprint as string, 0).issue.origin).toBe('other')
+	expect(f.review.list('operator', { state: 'all', page: 0, source: 'api' }).items[0]?.origin).toBe('minemories')
+	f.database.close()
+})

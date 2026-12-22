@@ -158,6 +158,8 @@ const issue = z.object({
 	firstReceivedAt: z.number().int(),
 	lastReceivedAt: z.number().int(),
 	updatedAt: z.number().int().nullable(),
+	/** `other`: the latest report is a crash of the game, the loader or another mod, with no Minemories code in it. */
+	origin: z.enum(['minemories', 'other']),
 	lastReport: storedDiagnostic,
 })
 export const diagnosticsContract = {

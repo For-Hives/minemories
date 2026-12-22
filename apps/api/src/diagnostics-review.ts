@@ -12,22 +12,32 @@ interface GroupRow {
 	firstReceivedAt: number
 	lastReceivedAt: number
 	updatedAt: number | null
+	thirdParty: 0 | 1
 	reportJson: string
 }
+/**
+ * A crash with no Minemories code in it: the game, the loader or another mod, seen by the crash hook. A capture, an
+ * upload, a pairing or an API error is always ours, even when no frame of ours was kept. Reports older than the
+ * `origin` field are classified by their frames.
+ */
+const thirdParty = (table: string) => `(json_extract(${table}.report_json, '$.source') = 'mod'
+ AND json_extract(${table}.report_json, '$.phase') IN ('crash', 'error')
+ AND COALESCE(json_extract(${table}.report_json, '$.context.origin'),
+ CASE WHEN instr(${table}.report_json, '"className":"dev.minemories.') > 0 THEN 'minemories' ELSE 'other' END) = 'other')`
 const groupQuery = `SELECT r.fingerprint, i.state, i.revision, i.updated_at AS updatedAt,
  COUNT(*) AS count, COUNT(DISTINCT r.device_id) AS devices,
  MIN(r.received_at) AS firstReceivedAt, MAX(r.received_at) AS lastReceivedAt,
+ (SELECT ${thirdParty('latest')} FROM diagnostic_reports latest WHERE latest.fingerprint = r.fingerprint
+ ORDER BY latest.received_at DESC, latest.rowid DESC LIMIT 1) AS thirdParty,
  (SELECT latest.report_json FROM diagnostic_reports latest WHERE latest.fingerprint = r.fingerprint
  ORDER BY latest.received_at DESC, latest.rowid DESC LIMIT 1) AS reportJson
  FROM diagnostic_reports r JOIN diagnostic_issues i ON i.fingerprint = r.fingerprint`
 
 function issue(row: GroupRow) {
-	const { reportJson, ...fields } = row
-	return { ...fields, lastReport: storedDiagnostic.parse(JSON.parse(reportJson)) }
+	const { reportJson, thirdParty: foreign, ...fields } = row
+	const origin = foreign ? ('other' as const) : ('minemories' as const)
+	return { ...fields, origin, lastReport: storedDiagnostic.parse(JSON.parse(reportJson)) }
 }
-/** A failure with no Minemories code in it: the game, the loader or another mod, seen by the crash hook. */
-const THIRD_PARTY = `(COALESCE(json_extract(r.report_json, '$.context.origin'),
- CASE WHEN instr(r.report_json, '"className":"dev.minemories.') > 0 THEN 'minemories' ELSE 'other' END) = 'other')`
 export class DiagnosticsReview {
 	constructor(
 		private readonly store: DiagnosticsStore,
@@ -70,8 +80,7 @@ export class DiagnosticsReview {
 			}
 		}
 		if (input.origin) {
-			// Reports older than the `origin` field are classified by their frames.
-			conditions.push(`${input.origin === 'other' ? '' : 'NOT '}${THIRD_PARTY}`)
+			conditions.push(`${input.origin === 'other' ? '' : 'NOT '}${thirdParty('r')}`)
 		}
 		if (input.version) {
 			conditions.push(
