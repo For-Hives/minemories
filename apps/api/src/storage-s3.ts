@@ -103,12 +103,28 @@ export async function removeS3Memory(objectKey: string) {
 	await deleteS3Object(client, bucket, objectKey, boundProvider)
 }
 
+/**
+ * Longest wait for a read's response headers, every attempt included. Bun.serve closes a request left silent for 10 s:
+ * past that, a storage outage is a cut connection (a 502 without CORS from the proxy) instead of the route's own 503.
+ */
+const READ_ANSWER_MS = 5000
+
+/** Every S3 read. Only the answer is timed: once the headers are here, a large body takes the time it needs. */
+export async function getS3Object(target: string, key: string, signal?: AbortSignal, answerMs = READ_ANSWER_MS) {
+	const silent = new AbortController()
+	const timer = setTimeout(() => silent.abort(new Error('S3 did not answer in time.')), answerMs)
+	try {
+		return await client.send(new GetObjectCommand({ Bucket: target, Key: key }), {
+			abortSignal: signal ? AbortSignal.any([signal, silent.signal]) : silent.signal,
+		})
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
 export async function readS3MemoryStream(objectKey: string, signal?: AbortSignal): Promise<Readable> {
 	signal?.throwIfAborted()
-	const { Body } = await client.send(
-		new GetObjectCommand({ Bucket: bucket, Key: objectKey }),
-		signal ? { abortSignal: signal } : {}
-	)
+	const { Body } = await getS3Object(bucket, objectKey, signal)
 	if (!(Body instanceof Readable)) throw new Error('Invalid S3 object stream.')
 	if (signal) {
 		const abort = () => Body.destroy(signal.reason instanceof Error ? signal.reason : new Error('Storage read aborted'))
