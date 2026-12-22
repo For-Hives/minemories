@@ -9,7 +9,7 @@ import * as z from 'zod'
 import { AccountSecurity } from './account-security'
 import { AdminAccounts } from './admin-accounts'
 import { AdminAnalyticsReader } from './admin-analytics'
-import { bootstrapAdministratorsFromEnvironment, bootstrapTemporaryAdministrator } from './admin-bootstrap'
+import { bootstrapAdministratorsFromEnvironment } from './admin-bootstrap'
 import { AdminInsightsReader } from './admin-insights'
 import { AdminJournalReader } from './admin-journal'
 import { AdminMetrics } from './admin-metrics'
@@ -105,7 +105,6 @@ interface ApiContext {
 const os = implement(apiContract).$context<ApiContext>()
 const accountSecurity = new AccountSecurity(database, (await auth.$context).password)
 const adminRoles = new AdminRoles(database)
-bootstrapTemporaryAdministrator(database, adminRoles)
 bootstrapAdministratorsFromEnvironment(database, adminRoles)
 const adminMetrics = new AdminMetrics(database, adminRoles)
 const requestCounters = new RequestCounters(database)
