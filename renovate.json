@@ -3,6 +3,7 @@
 	"extends": ["config:recommended"],
 	"minimumReleaseAge": "3 days",
 	"internalChecksFilter": "strict",
+	"platformAutomerge": false,
 	"vulnerabilityAlerts": {
 		"enabled": true,
 		"minimumReleaseAge": null,
@@ -29,6 +30,32 @@
 		}
 	],
 	"packageRules": [
+		{
+			"description": "Site, API and CI: patches and minors merge on their own once every gate is green (Renovate waits for the checks itself, platformAutomerge is off). Gradle tooling is left out, because the nightly job builds the mod for the players from main; so are the compose files, because Garage stores the players' files. No limit on open pull requests: majors waiting for a review would take every slot.",
+			"matchManagers": ["npm", "github-actions"],
+			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+			"automerge": true,
+			"prConcurrentLimit": 0
+		},
+		{
+			"description": "A 0.x package may break its API in a minor: read by a person.",
+			"matchCurrentVersion": "/^[~^]?v?0\\./",
+			"matchUpdateTypes": ["minor"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "Bun runs the API in production (Railpack) and the checks do not build that image: read by a person.",
+			"matchPackageNames": ["bun"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "A major or a replacement is never merged on its own. The label is the one Vigie reads to announce it on Discord.",
+			"matchUpdateTypes": ["major", "replacement"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
 		{
 			"description": "Runtime target follows mod/targets.json; changing it requires in-game validation.",
 			"matchPackageNames": ["com.mojang:minecraft"],
