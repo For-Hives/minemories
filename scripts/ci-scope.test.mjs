@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { scopeOf } from './ci-scope.mjs'
+
+const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
 
 // The gates a change runs, in the workflow order.
 const gatesOf = files => {
@@ -16,10 +19,13 @@ test('a front change runs the web gate and nothing of the mod or the API', () =>
 	assert.deepEqual(gatesOf(['scripts/brand/build-icons.mjs']), ['web'])
 	assert.deepEqual(gatesOf(['scripts/boot-screen/gen.mjs']), ['web'])
 	assert.deepEqual(gatesOf(['design/logo/minemories-logo.svg']), ['web'])
+	assert.deepEqual(gatesOf(['railpack.web.json']), ['web'])
+	assert.deepEqual(gatesOf(['scripts/e2e-web.mjs', 'apps/web/e2e/pages.spec.ts']), ['web'])
 })
 test('an API change runs the API gate only', () => {
 	assert.deepEqual(gatesOf(['apps/api/src/auth.ts']), ['api'])
 	assert.deepEqual(gatesOf(['scripts/garage-integration.mjs']), ['api'])
+	assert.deepEqual(gatesOf(['railpack.api.json']), ['api'])
 })
 test('the shared contract runs the web and the API gates, never the mod', () => {
 	assert.deepEqual(gatesOf(['packages/api-contract/src/index.ts']), ['web', 'api'])
@@ -73,4 +79,17 @@ test('dependencies are audited only when a manifest or the lockfile changes', ()
 	assert.equal(scopeOf(['apps/web/src/App.tsx']).deps, false)
 	assert.equal(scopeOf(['apps/web/package.json']).deps, true)
 	assert.equal(scopeOf(['bun.lock']).deps, true)
+})
+
+// These files are read by different tools (setup-bun, Corepack, Railpack, Docker Compose): nothing else fails when one is left behind.
+test('production builds with the Bun version the checks ran on', () => {
+	const version = read('.bun-version').trim()
+	assert.equal(JSON.parse(read('package.json')).packageManager, `bun@${version}`)
+	for (const file of ['railpack.api.json', 'railpack.web.json'])
+		assert.equal(JSON.parse(read(file)).packages.bun, version, file)
+})
+test('the deployed Garage image is the one the integration suites run', () => {
+	const image = file => read(file).match(/^\s*image: (dxflrs\/garage:\S+)$/m)?.[1]
+	assert.ok(image('docker-compose.yml'))
+	assert.equal(image('docker-compose.coolify-garage.yml'), image('docker-compose.yml'))
 })

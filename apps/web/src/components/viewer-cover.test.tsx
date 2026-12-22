@@ -56,6 +56,10 @@ function open() {
 	fireEvent.click(screen.getByRole('button', { name: 'Cover' }))
 	return screen.getByRole('region', { name: 'Cover' })
 }
+/** The button toggles the panel: clicking it before a save has closed the panel would close it instead of reopening it. */
+async function closed() {
+	await waitFor(() => expect(screen.queryByRole('region', { name: 'Cover' })).toBeNull())
+}
 
 test('the view on screen shows as the gallery card and the public card, named as the server, then is saved', async () => {
 	const { snapshot } = mount()
@@ -69,7 +73,7 @@ test('the view on screen shows as the gallery card and the public card, named as
 	fireEvent.click(within(panel).getByRole('button', { name: 'Use as cover' }))
 	await waitFor(() => expect(api.setCover).toHaveBeenCalledWith({ id: 'frame-1', image: shot('A'), name: null }))
 	expect(await screen.findByText('Cover saved.')).toBeTruthy()
-	expect(screen.queryByRole('region', { name: 'Cover' })).toBeNull()
+	await closed()
 	// A new name and a retaken view after moving the camera.
 	const again = open()
 	await within(again).findByDisplayValue('Lalaland')
@@ -111,10 +115,12 @@ test('without a profile the name is only sent when typed; a view that cannot be 
 	await act(async () => undefined)
 	fireEvent.click(within(panel).getByRole('button', { name: 'Use as cover' }))
 	await waitFor(() => expect(api.setCover).toHaveBeenCalledWith({ id: 'frame-1', image: shot('A') }))
+	await closed()
 	panel = open()
 	fireEvent.change(within(panel).getByLabelText('World name'), { target: { value: 'Typed' } })
 	fireEvent.click(within(panel).getByRole('button', { name: 'Use as cover' }))
 	await waitFor(() => expect(api.setCover).toHaveBeenLastCalledWith({ id: 'frame-1', image: shot('A'), name: 'Typed' }))
+	await closed()
 	snapshot.mockReturnValue(null as unknown as string)
 	panel = open()
 	expect(within(panel).getByRole('alert').textContent).toBe('Could not take this view. Move the camera and retake.')

@@ -23,6 +23,7 @@
 - `bun mod:check` runs `spotlessApply check` and modifies Java files; `bun mod:check:ci` runs `check` without edits.
 - `bun mod` is the local mod tool (`scripts/mod/`): `build`, `test` (headless in-game), `status` (Minecraft x loader grid), `version`, `release`, `storage`, `publish`, `notify`, `jdk`, `ci`; `bun mod <command> --help`. Tests: `node --test scripts/mod/*.test.mjs scripts/mod/*/*.test.mjs`.
 - `bun web:dev` / `bun web:check` / `bun web:build`; `bun api:dev` / `bun api:check` (Biome, typecheck, Bun tests).
+- `bun run web:e2e` builds the site as production does and opens it in Chromium against a real local API (`apps/web/e2e/`, `docs/features/web-foundations.md`). Needs Docker and, once, `bunx playwright install chromium` from `apps/web`.
 - `bun check` is the no-fix aggregate quality gate. `bun run build` checks everything, then builds web and mod.
 - Single TS test: `bun run --filter @minemories/web test -- src/lib/glb.test.ts`.
 - Java (from `mod/1.21.1/`): `./gradlew :core:test --tests "dev.minemories.core.GlbSceneTest"`.
