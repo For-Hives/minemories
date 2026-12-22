@@ -1,6 +1,14 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended"],
+	"minimumReleaseAge": "3 days",
+	"internalChecksFilter": "strict",
+	"vulnerabilityAlerts": {
+		"enabled": true,
+		"minimumReleaseAge": null,
+		"addLabels": ["security"]
+	},
+	"osvVulnerabilityAlerts": true,
 	"dependencyDashboard": {
 		"autoclose": true
 	},
