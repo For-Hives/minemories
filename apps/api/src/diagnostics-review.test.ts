@@ -197,7 +197,7 @@ test('third-party crashes can be filtered out, including reports older than the 
 	f.database.close()
 })
 
-test('only a crash or a handled error can come from another mod', () => {
+test('only a crash can come from another mod', () => {
 	const f = fixture()
 	const { deviceId, permit } = f.add({
 		phase: 'crash',
@@ -205,6 +205,19 @@ test('only a crash or a handled error can come from another mod', () => {
 			type: 'java.lang.AbstractMethodError',
 			frames: [{ className: 'net.neoforged.bus.ConsumerEventHandler', methodName: 'invoke' }],
 		},
+	})
+	// Errors we caught ourselves: the frames kept, or an `origin` of `other`, do not make them another mod's.
+	f.add({
+		phase: 'error',
+		exception: {
+			type: 'java.lang.NullPointerException',
+			frames: [{ className: 'java.util.Objects', methodName: 'a' }],
+		},
+	})
+	f.add({
+		phase: 'error',
+		exception: { type: 'java.lang.ArithmeticException', frames: [{ className: 'java.lang.Math', methodName: 'b' }] },
+		context: { origin: 'other' },
 	})
 	// An old mod's own upload failure: the frames that name it were cut off.
 	f.add({
@@ -226,10 +239,63 @@ test('only a crash or a handled error can come from another mod', () => {
 	const types = (origin: 'minemories' | 'other') =>
 		f.review.list('operator', { state: 'all', page: 0, origin }).items.map(item => item.lastReport.exception.type)
 	expect(types('other')).toEqual(['java.lang.AbstractMethodError'])
-	expect(types('minemories').sort()).toEqual(['Error', 'java.net.ConnectException'])
+	expect(types('minemories').sort()).toEqual([
+		'Error',
+		'java.lang.ArithmeticException',
+		'java.lang.NullPointerException',
+		'java.net.ConnectException',
+	])
 	const crash = f.review.list('operator', { state: 'all', page: 0, phase: 'crash' }).items[0]
 	expect(crash?.origin).toBe('other')
 	expect(f.review.detail('operator', crash?.fingerprint as string, 0).issue.origin).toBe('other')
 	expect(f.review.list('operator', { state: 'all', page: 0, source: 'api' }).items[0]?.origin).toBe('minemories')
+	f.database.close()
+})
+
+const mixedReport = (mod: string, origin?: 'minemories' | 'other'): Partial<ModDiagnostic> => ({
+	phase: 'crash',
+	versions: { mod, minecraft: '1.21.1', loader: 'neoforge-21.1.248' },
+	exception: {
+		type: 'java.lang.NullPointerException',
+		frames: [{ className: 'java.util.Objects', methodName: 'requireNonNull' }],
+	},
+	context: origin && { origin },
+})
+const ours = mixedReport('0.39.2', 'minemories')
+const foreign = mixedReport('0.39.1', 'other')
+const beforeOrigin = mixedReport('0.39.1')
+test.each([
+	['ours then another mod', [ours, foreign]],
+	['another mod then ours', [foreign, ours]],
+	['ours then a report without origin', [ours, beforeOrigin]],
+	['a report without origin then ours', [beforeOrigin, ours]],
+])('one Minemories report makes the whole group ours: %s', (_order, reports) => {
+	const f = fixture()
+	for (const report of reports) f.add(report)
+	const list = (filters: { origin?: 'minemories' | 'other'; version?: string }) =>
+		f.review.list('operator', { state: 'all', page: 0, ...filters }).items
+	expect(list({ origin: 'other' })).toHaveLength(0)
+	expect(list({ origin: 'minemories' })).toMatchObject([{ count: 2, origin: 'minemories' }])
+	// Another filter may leave only the other mod's report: the group stays ours.
+	expect(list({ version: '0.39.1' })).toMatchObject([{ count: 1, origin: 'minemories' }])
+	expect(list({ version: '0.39.1', origin: 'other' })).toHaveLength(0)
+	const fingerprint = list({})[0]?.fingerprint as string
+	expect(f.review.detail('operator', fingerprint, 0).issue.origin).toBe('minemories')
+	f.database.close()
+})
+
+test('a crash inside one of our mixins is ours, though the class is the game’s', () => {
+	const f = fixture()
+	f.add({
+		phase: 'crash',
+		exception: {
+			type: 'java.lang.NullPointerException',
+			frames: [{ className: 'net.minecraft.client.Minecraft', methodName: 'handler$zza000$minemories$frame' }],
+		},
+		context: { origin: 'other' },
+	})
+	const list = (origin?: 'minemories' | 'other') => f.review.list('operator', { state: 'all', page: 0, origin }).items
+	expect(list('other')).toHaveLength(0)
+	expect(list('minemories')).toMatchObject([{ count: 1, origin: 'minemories' }])
 	f.database.close()
 })

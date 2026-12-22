@@ -121,7 +121,7 @@ function IssueSheet({ issue, onClose, onSaved }: { issue: DiagnosticIssue; onClo
 				{issue.origin === 'other' && (
 					<p className="mm-con-note">
 						{t(
-							'No Minemories code in this crash: it comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.'
+							'No Minemories code was found in this crash: it probably comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.'
 						)}
 					</p>
 				)}

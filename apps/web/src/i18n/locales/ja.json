@@ -1329,7 +1329,7 @@
 	"Last seen": "最終確認",
 	"Another mod or the game": "ほかのMODまたはゲーム",
 	"Where the error comes from": "エラーの発生元",
-	"No Minemories code in this crash: it comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.": "このクラッシュにMinemoriesのコードは含まれていません。ゲームかほかのMODが原因です。レポートにはほかのMODの名前が入らないため、プレイヤーにクラッシュファイルを頼んでください。",
+	"No Minemories code was found in this crash: it probably comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.": "このクラッシュにMinemoriesのコードは見つかりませんでした。おそらくゲームかほかのMODが原因です。レポートにはほかのMODの名前が入らないため、プレイヤーにクラッシュファイルを頼んでください。",
 	"No error groups match.": "該当するエラーグループはありません。",
 	"Select a memory in the queue.": "キューからキャプチャを選んでください。",
 	"Submitted {time}": "送信 {time}",

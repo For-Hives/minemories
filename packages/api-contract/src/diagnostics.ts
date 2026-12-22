@@ -158,7 +158,7 @@ const issue = z.object({
 	firstReceivedAt: z.number().int(),
 	lastReceivedAt: z.number().int(),
 	updatedAt: z.number().int().nullable(),
-	/** `other`: the latest report is a crash of the game, the loader or another mod, with no Minemories code in it. */
+	/** `other`: every report of the group is a crash in which no Minemories code was found. One of ours makes it ours. */
 	origin: z.enum(['minemories', 'other']),
 	lastReport: storedDiagnostic,
 })

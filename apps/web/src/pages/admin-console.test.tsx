@@ -563,7 +563,7 @@ test('health: a crash of another mod is named as such, and can be set apart', as
 	const row = await screen.findByRole('button', { name: /Client crash · Another mod or the game/ })
 	fireEvent.click(row)
 	const sheet = await screen.findByRole('complementary', { name: 'Error details' })
-	expect(within(sheet).getByText(/No Minemories code in this crash/)).toBeTruthy()
+	expect(within(sheet).getByText(/No Minemories code was found in this crash: it probably comes from/)).toBeTruthy()
 	const asked = (origin?: string) =>
 		waitFor(() =>
 			expect(rpc.diagnostics.list).toHaveBeenLastCalledWith({ state: 'open', phase: undefined, origin, page: 0 })

@@ -1329,7 +1329,7 @@
 	"Last seen": "Visto por último",
 	"Another mod or the game": "Outro mod ou o jogo",
 	"Where the error comes from": "De onde vem o erro",
-	"No Minemories code in this crash: it comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.": "Não há código do Minemories nesta falha: ela vem do jogo ou de outro mod. Os relatórios omitem o nome dos outros mods, então peça o arquivo da falha ao jogador.",
+	"No Minemories code was found in this crash: it probably comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.": "Nenhum código do Minemories foi encontrado nesta falha: ela provavelmente vem do jogo ou de outro mod. Os relatórios omitem o nome dos outros mods, então peça o arquivo da falha ao jogador.",
 	"No error groups match.": "Nenhum grupo de erros corresponde.",
 	"Select a memory in the queue.": "Escolha uma captura na fila.",
 	"Submitted {time}": "Enviada {time}",
