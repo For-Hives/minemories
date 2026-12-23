@@ -69,6 +69,7 @@ import {
 	trashMemory,
 } from './pairing'
 import { PairingAttemptLimiter, pairingAddress, readPairingBody } from './pairing-protection'
+import { pendingResetEmails } from './password-reset'
 import { RequestCounters } from './request-counters'
 import { encodedCapture } from './response-encoding'
 import { createRoadmap, WEBHOOK_CACHE_MS } from './roadmap'
@@ -803,7 +804,7 @@ if (import.meta.main) {
 		// The proxy keeps sending requests here until the process exits, so the port stays open while one is running:
 		// closing it first would answer 502 to the other visitors.
 		// biome-ignore lint/performance/noAwaitInLoops: Bun has no event for the last request, so this polls.
-		while (server.pendingRequests > 0 || unsentBytes(port) > 0) await Bun.sleep(50)
+		while (server.pendingRequests > 0 || pendingResetEmails() > 0 || unsentBytes(port) > 0) await Bun.sleep(50)
 		await server.stop()
 	}
 	const stopApi = async () => {

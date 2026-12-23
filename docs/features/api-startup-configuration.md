@@ -62,8 +62,9 @@ On a redeploy, Coolify starts the new container, waits 5 seconds, sends SIGTERM 
 about half of the requests.
 
 On SIGINT or SIGTERM the API stops its maintenance work and keeps answering while a request is running. It
-exits with code 0 as soon as none is left and the last bytes have reached the proxy (`unsent-bytes.ts`: a
-stopped container loses its network, and what the kernel still holds with it). After 25 seconds it exits
+exits with code 0 as soon as none is left, the password reset emails are handed to Resend (their request is
+answered before) and the last bytes have reached the proxy (`unsent-bytes.ts`: a stopped container loses its
+network, and what the kernel still holds with it). After 25 seconds it exits
 anyway. SQLite is closed in both cases.
 
 A request cut at 25 seconds leaves nothing half written: the offset of a chunk is only recorded once the file

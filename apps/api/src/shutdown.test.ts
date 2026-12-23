@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { afterAll, expect, setDefaultTimeout, test } from 'bun:test'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
@@ -150,6 +150,55 @@ test('an idle API stops at once and closes SQLite', async () => {
 	expect(outcome.seconds).toBeLessThan(15)
 	// SQLite removes its write-ahead log when the last connection closes.
 	expect(existsSync(`${env.DATABASE_PATH}-wal`)).toBe(false)
+})
+
+test('a password reset email still on its way is sent', async () => {
+	const received: string[] = []
+	const resend = Bun.serve({
+		port: 0,
+		hostname: '127.0.0.1',
+		async fetch(request) {
+			received.push(((await request.json()) as { to: string[] }).to.join())
+			return Response.json({ id: 'fixture' })
+		},
+	})
+	try {
+		// The API answers before Resend does. The preload sends the email here, over a connection that takes a second.
+		const slowResend = join(directory, 'slow-resend.ts')
+		writeFileSync(
+			slowResend,
+			`const real = globalThis.fetch
+			globalThis.fetch = Object.assign(async (input, init) => {
+				if (String(input) !== 'https://api.resend.com/emails') return real(input, init)
+				await Bun.sleep(1000)
+				return real(${JSON.stringify(resend.url.toString())}, init)
+			}, real)`
+		)
+		const env = environment('reset-email', {
+			RESEND_API_KEY: 'shutdown-fixture-key',
+			MAIL_FROM: 'Minemories <fixture@example.test>',
+			BUN_OPTIONS: `--preload=${slowResend}`,
+		})
+		const child = await start(env)
+		const email = 'player@example.test'
+		// Production refuses sign-up without Turnstile, so the account is written directly.
+		const database = new Database(env.DATABASE_PATH)
+		database
+			.query('INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES (?, ?, ?, 1, ?, ?)')
+			.run('player', 'Player', email, new Date().toISOString(), new Date().toISOString())
+		database.close()
+		const reset = await fetch(`http://127.0.0.1:${env.API_PORT}/api/auth/request-password-reset`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', origin: 'https://example.test' },
+			body: JSON.stringify({ email, redirectTo: 'https://example.test/reset' }),
+		})
+		expect(reset.status).toBe(200)
+		expect(received).toEqual([])
+		expect(await stop(child)).toMatchObject({ code: 0, killed: false })
+		expect(received).toEqual([email])
+	} finally {
+		resend.stop(true)
+	}
 })
 
 test('a chunk being sent is finished and other visitors are still answered', async () => {
