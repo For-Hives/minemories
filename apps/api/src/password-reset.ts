@@ -13,7 +13,11 @@ export type SendResetPassword = (mail: ResetMail) => Promise<void>
 export const RESET_TOKEN_SECONDS = 60 * 60
 const RESEND_URL = 'https://api.resend.com/emails'
 const pending = new Set<Promise<void>>()
-/** Resolves once every email handed to Resend so far got its answer (tests, graceful stops). */
+/** Emails whose request was already answered but that Resend has not confirmed yet: a stop waits for them. */
+export function pendingResetEmails(): number {
+	return pending.size
+}
+/** Resolves once every email handed to Resend so far got its answer (tests). */
 export function resetEmailsSettled(): Promise<unknown> {
 	return Promise.all(pending)
 }
