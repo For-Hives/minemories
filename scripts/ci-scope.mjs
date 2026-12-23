@@ -8,6 +8,7 @@ import { appendFileSync } from 'node:fs'
 const shared = [
 	/^package\.json$/,
 	/^bun\.lock$/,
+	/^bunfig\.toml$/,
 	/^biome\.json$/,
 	/^\.bun-version$/,
 	/^\.github\/(actions\/|workflows\/quality\.yml$)/,

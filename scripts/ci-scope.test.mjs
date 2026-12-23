@@ -57,6 +57,7 @@ test('documentation alone runs no gate', () => {
 test('shared files and the workflow itself run every gate', () => {
 	for (const file of [
 		'bun.lock',
+		'bunfig.toml',
 		'package.json',
 		'biome.json',
 		'.github/workflows/quality.yml',

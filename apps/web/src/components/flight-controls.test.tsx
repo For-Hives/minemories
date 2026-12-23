@@ -11,6 +11,7 @@ beforeEach(() => localStorage.clear())
 afterEach(() => {
 	cleanup()
 	vi.useRealTimers()
+	vi.restoreAllMocks()
 })
 
 function mount() {
@@ -138,6 +139,8 @@ test('the wheel speed shows for a moment', () => {
 })
 
 test('a finger brings the stick and climb buttons; the stick sprints at its edge', () => {
+	// As in a browser, only a real finger can be captured: the pointers of this test do not exist for jsdom.
+	const capture = vi.spyOn(Element.prototype, 'setPointerCapture').mockReturnValue()
 	const scene = mount()
 	expect(screen.queryByRole('application', { name: 'Move' })).toBeNull()
 	fireEvent.pointerDown(document.body, { pointerType: 'touch' })
@@ -145,6 +148,7 @@ test('a finger brings the stick and climb buttons; the stick sprints at its edge
 	expect(screen.getByRole('region', { name: 'Explore' }).textContent).toContain('Left thumb flies')
 	const stick = screen.getByRole('application', { name: 'Move' })
 	fireEvent.pointerDown(stick, { pointerId: 7, pointerType: 'touch', clientX: 24, clientY: 0 })
+	expect(capture).toHaveBeenLastCalledWith(7)
 	expect(scene.flight.setTouch).toHaveBeenLastCalledWith({
 		forward: -0,
 		strafe: 0.5,
