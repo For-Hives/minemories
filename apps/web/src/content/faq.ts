@@ -290,13 +290,7 @@ export type QuestionId = keyof typeof questions
 
 /** The anchor of a /faq group (`/faq#sharing`): stable, never derived from a translation, distinct from every question's. */
 export type FaqGroupId =
-	| 'before-installing'
-	| 'the-mod'
-	| 'installing'
-	| 'capturing'
-	| 'sharing'
-	| 'safety'
-	| 'problems'
+	'before-installing' | 'the-mod' | 'installing' | 'capturing' | 'sharing' | 'safety' | 'problems'
 
 /** The /faq page: questions asked before installing come first. */
 export const faqGroups: Array<{ id: FaqGroupId; label: string; ids: QuestionId[] }> = [

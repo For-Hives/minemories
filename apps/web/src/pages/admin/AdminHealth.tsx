@@ -20,6 +20,11 @@ import { useConsole } from './console'
 const versionOf = (issue: DiagnosticIssue) =>
 	issue.lastReport.source === 'mod' ? issue.lastReport.versions.mod : issue.lastReport.versions.api
 const phases = ['capture', 'upload', 'pairing', 'crash', 'error'] as const
+const origins = [
+	['minemories', 'Minemories'],
+	['other', 'Another mod or the game'],
+] as const
+type Origin = (typeof origins)[number][0]
 
 function IssueSheet({ issue, onClose, onSaved }: { issue: DiagnosticIssue; onClose(): void; onSaved(): void }) {
 	const { t, locale } = useI18n()
@@ -113,6 +118,13 @@ function IssueSheet({ issue, onClose, onSaved }: { issue: DiagnosticIssue; onClo
 						</button>
 					))}
 				</Group>
+				{issue.origin === 'other' && (
+					<p className="mm-con-note">
+						{t(
+							'No Minemories code was found in this crash: it probably comes from the game or another mod. Reports leave out the names of other mods, so ask the player for the crash file.'
+						)}
+					</p>
+				)}
 				{error && <p role="alert">{error}</p>}
 				{!(detail || error) && <p role="status">{t('Loading occurrences…')}</p>}
 				{shares.length > 0 && fleet.length > 0 && (
@@ -189,6 +201,7 @@ export function AdminHealth() {
 	const [params, setParams] = useSearchParams()
 	const [state, setState] = useState<IssueState | 'all'>('open')
 	const [phase, setPhase] = useState<(typeof phases)[number] | null>(null)
+	const [origin, setOrigin] = useState<Origin | null>(null)
 	const [items, setItems] = useState<DiagnosticIssue[]>([])
 	const [more, setMore] = useState(false)
 	const [page, setPage] = useState(0)
@@ -199,7 +212,7 @@ export function AdminHealth() {
 		let live = true
 		setFailed(false)
 		apiClient.diagnostics
-			.list({ state, phase: phase ?? undefined, page })
+			.list({ state, phase: phase ?? undefined, origin: origin ?? undefined, page })
 			.then(result => {
 				if (!live) return
 				setItems(result.items)
@@ -209,7 +222,7 @@ export function AdminHealth() {
 		return () => {
 			live = false
 		}
-	}, [state, phase, page, revision, data.loads])
+	}, [state, phase, origin, page, revision, data.loads])
 	const reporting = data.insights?.versions.reportingDevices ?? 0
 	const sorted = [...items].sort((a, b) => b.devices - a.devices || b.lastReceivedAt - a.lastReceivedAt)
 	const selected = sorted.find(item => item.fingerprint === selectedId) ?? null
@@ -276,6 +289,22 @@ export function AdminHealth() {
 							</button>
 						))}
 					</Group>
+					<Group className="mm-con-chips" label={t('Where the error comes from')} style={{ marginBottom: 16 }}>
+						{origins.map(([value, label]) => (
+							<button
+								key={value}
+								type="button"
+								className="mm-con-chip"
+								aria-pressed={origin === value}
+								onClick={() => {
+									setOrigin(origin === value ? null : value)
+									setPage(0)
+								}}
+							>
+								{translate(locale, label)}
+							</button>
+						))}
+					</Group>
 					{failed && <p role="alert">{t('Diagnostics unavailable or operator access denied.')}</p>}
 					<div className="mm-con-table-wrap">
 						<table className="mm-con-table">
@@ -294,7 +323,8 @@ export function AdminHealth() {
 											<button type="button" className="is-open" onClick={() => select(issue.fingerprint)}>
 												<strong>{issue.lastReport.exception.type}</strong>
 												<small>
-													{translate(locale, phaseLabels[issue.lastReport.phase])} · {issue.lastReport.source}
+													{translate(locale, phaseLabels[issue.lastReport.phase])} ·{' '}
+													{issue.origin === 'other' ? t('Another mod or the game') : issue.lastReport.source}
 												</small>
 											</button>
 										</td>

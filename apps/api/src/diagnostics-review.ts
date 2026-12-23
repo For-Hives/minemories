@@ -12,22 +12,35 @@ interface GroupRow {
 	firstReceivedAt: number
 	lastReceivedAt: number
 	updatedAt: number | null
+	thirdParty: 0 | 1
 	reportJson: string
 }
-const groupQuery = `SELECT r.fingerprint, i.state, i.revision, i.updated_at AS updatedAt,
+/**
+ * The groups that come from the game, the loader or another mod: every report is a crash seen by the crash hook, with
+ * no Minemories code found in it. One report of ours makes the whole group ours. A capture, upload, pairing, handled
+ * or API error is always ours, and so is a crash inside one of our mixins, whose handlers (`…$minemories$…`) run in
+ * the game's classes. Reports older than the `origin` field are classified by their frames.
+ */
+const thirdPartyGroups = `SELECT fingerprint FROM diagnostic_reports GROUP BY fingerprint
+ HAVING MIN(json_extract(report_json, '$.source') = 'mod'
+ AND json_extract(report_json, '$.phase') = 'crash'
+ AND instr(report_json, 'minemories$') = 0
+ AND COALESCE(json_extract(report_json, '$.context.origin'),
+ CASE WHEN instr(report_json, '"className":"dev.minemories.') > 0 THEN 'minemories' ELSE 'other' END) = 'other')`
+/** `reports` may be a filtered subset: the origin is still read from the whole group. */
+const groupQuery = (reports: string) => `SELECT r.fingerprint, i.state, i.revision, i.updated_at AS updatedAt,
  COUNT(*) AS count, COUNT(DISTINCT r.device_id) AS devices,
  MIN(r.received_at) AS firstReceivedAt, MAX(r.received_at) AS lastReceivedAt,
- (SELECT latest.report_json FROM diagnostic_reports latest WHERE latest.fingerprint = r.fingerprint
+ r.fingerprint IN (${thirdPartyGroups}) AS thirdParty,
+ (SELECT latest.report_json FROM ${reports} latest WHERE latest.fingerprint = r.fingerprint
  ORDER BY latest.received_at DESC, latest.rowid DESC LIMIT 1) AS reportJson
- FROM diagnostic_reports r JOIN diagnostic_issues i ON i.fingerprint = r.fingerprint`
+ FROM ${reports} r JOIN diagnostic_issues i ON i.fingerprint = r.fingerprint`
 
 function issue(row: GroupRow) {
-	const { reportJson, ...fields } = row
-	return { ...fields, lastReport: storedDiagnostic.parse(JSON.parse(reportJson)) }
+	const { reportJson, thirdParty: foreign, ...fields } = row
+	const origin = foreign ? ('other' as const) : ('minemories' as const)
+	return { ...fields, origin, lastReport: storedDiagnostic.parse(JSON.parse(reportJson)) }
 }
-/** A failure with no Minemories code in it: the game, the loader or another mod, seen by the crash hook. */
-const THIRD_PARTY = `(COALESCE(json_extract(r.report_json, '$.context.origin'),
- CASE WHEN instr(r.report_json, '"className":"dev.minemories.') > 0 THEN 'minemories' ELSE 'other' END) = 'other')`
 export class DiagnosticsReview {
 	constructor(
 		private readonly store: DiagnosticsStore,
@@ -70,8 +83,7 @@ export class DiagnosticsReview {
 			}
 		}
 		if (input.origin) {
-			// Reports older than the `origin` field are classified by their frames.
-			conditions.push(`${input.origin === 'other' ? '' : 'NOT '}${THIRD_PARTY}`)
+			conditions.push(`r.fingerprint ${input.origin === 'other' ? 'IN' : 'NOT IN'} (${thirdPartyGroups})`)
 		}
 		if (input.version) {
 			conditions.push(
@@ -82,7 +94,7 @@ export class DiagnosticsReview {
 		const filter = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''
 		const rows = this.store.database
 			.query(`WITH filtered_reports AS (SELECT r.rowid AS rowid, r.* FROM diagnostic_reports r JOIN diagnostic_issues i ON i.fingerprint = r.fingerprint${filter})
- ${groupQuery.replaceAll('diagnostic_reports', 'filtered_reports')} GROUP BY r.fingerprint
+ ${groupQuery('filtered_reports')} GROUP BY r.fingerprint
  ORDER BY lastReceivedAt DESC, r.fingerprint LIMIT 26 OFFSET ?`)
 			.all(...values, input.page * 25) as GroupRow[]
 		return { items: rows.slice(0, 25).map(issue), hasMore: rows.length > 25 }
@@ -91,7 +103,7 @@ export class DiagnosticsReview {
 		this.operator(userId)
 		this.store.cleanup()
 		const group = this.store.database
-			.query(`${groupQuery} WHERE r.fingerprint = ? GROUP BY r.fingerprint`)
+			.query(`${groupQuery('diagnostic_reports')} WHERE r.fingerprint = ? GROUP BY r.fingerprint`)
 			.get(fingerprint) as GroupRow | null
 		if (!group) throw new ORPCError('NOT_FOUND')
 		const rows = this.store.database

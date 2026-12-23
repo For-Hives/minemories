@@ -180,6 +180,7 @@ const issue = {
 	firstReceivedAt: now - 5 * HOUR,
 	lastReceivedAt: now - 60_000,
 	updatedAt: null,
+	origin: 'minemories',
 	lastReport: {
 		id: '11111111-1111-4111-8111-111111111111',
 		occurredAt: new Date(now).toISOString(),
@@ -552,6 +553,28 @@ test('health: filters go to the API, and failures are said', async () => {
 	rpc.diagnostics.list.mockRejectedValue(new Error('down'))
 	fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
 	await screen.findByText('Diagnostics unavailable or operator access denied.')
+})
+
+test('health: a crash of another mod is named as such, and can be set apart', async () => {
+	grant({ operator: true })
+	const foreign = { ...issue, origin: 'other', lastReport: { ...issue.lastReport, phase: 'crash' } }
+	rpc.diagnostics.list.mockResolvedValue({ items: [foreign], hasMore: false })
+	mount('/admin/diagnostics')
+	const row = await screen.findByRole('button', { name: /Client crash · Another mod or the game/ })
+	fireEvent.click(row)
+	const sheet = await screen.findByRole('complementary', { name: 'Error details' })
+	expect(within(sheet).getByText(/No Minemories code was found in this crash: it probably comes from/)).toBeTruthy()
+	const asked = (origin?: string) =>
+		waitFor(() =>
+			expect(rpc.diagnostics.list).toHaveBeenLastCalledWith({ state: 'open', phase: undefined, origin, page: 0 })
+		)
+	const filter = screen.getByRole('button', { name: 'Another mod or the game' })
+	fireEvent.click(filter)
+	await asked('other')
+	fireEvent.click(screen.getByRole('button', { name: 'Minemories' }))
+	await asked('minemories')
+	fireEvent.click(screen.getByRole('button', { name: 'Minemories' }))
+	await asked(undefined)
 })
 
 test('health: a detail that cannot load says so', async () => {
