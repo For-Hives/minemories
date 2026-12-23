@@ -158,6 +158,8 @@ const issue = z.object({
 	firstReceivedAt: z.number().int(),
 	lastReceivedAt: z.number().int(),
 	updatedAt: z.number().int().nullable(),
+	/** `other`: every report of the group is a crash in which no Minemories code was found. One of ours makes it ours. */
+	origin: z.enum(['minemories', 'other']),
 	lastReport: storedDiagnostic,
 })
 export const diagnosticsContract = {

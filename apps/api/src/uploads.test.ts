@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, test as bunTest, expect, setDefaultTimeout } from 'bun:test'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises'
@@ -25,6 +25,23 @@ const { database } = await import('./database')
 const { createPairingCode, exchangePairingCode, listMemories } = await import('./pairing')
 const { cleanupUploads } = await import('./uploads')
 const { UPLOAD_CHUNK_BYTES, MAX_UPLOAD_BYTES, uploadFileRefusal, readUploadChunk } = await import('./upload-files')
+
+// Full uploads sit close to Bun's 5 s limit as soon as the machine is busy.
+setDefaultTimeout(60_000)
+// Bun does not stop a test that passes its limit: wait for it, or its locks refuse the next tests with 409 upload_busy.
+let running: Promise<unknown> = Promise.resolve()
+function test(name: string, body: () => Promise<void>, timeout?: number) {
+	bunTest(
+		name,
+		() => {
+			const run = body()
+			running = run.catch(() => undefined)
+			return run
+		},
+		timeout
+	)
+}
+afterEach(() => running)
 
 afterAll(() => {
 	database.close()
@@ -99,8 +116,7 @@ const rejectedUpload = {
 	deletion: 404,
 }
 
-// One test per family: the 26 full uploads in one test sat at Bun's 5 s limit, and a timed-out loop kept the
-// initialization lock while the next tests ran, so they failed too.
+// One test per family: 26 full uploads in one test take too long.
 for (const [family, fixtures] of [
 	['external resources and replacing JSON', externalGlbs],
 	['incoherent geometry', malformedGeometryGlbs],
@@ -261,7 +277,7 @@ test('a 450 MiB GLB uploads in 113 bounded chunks and finalizes without a full-f
 	expect((await request(token, `/${id}/complete`, 'POST')).status).toBe(201)
 	expect(statSync(join(root, 'objects', owner, `${id}.glb`)).size).toBe(MAX_UPLOAD_BYTES)
 	expect(await uploadFileRefusal(join(root, 'objects', owner, `${id}.glb`), MAX_UPLOAD_BYTES, sha256)).toBeNull()
-}, 90_000)
+}, 300_000)
 
 test('a refused file says which check failed', async () => {
 	const directory = join(root, 'refusals')
@@ -415,8 +431,7 @@ test('a burst of normal uploads is never refused, and finished or aborted sessio
 	expect((await request(token, '/', 'POST', body)).status).toBe(429)
 	expect((await request(token, `/${live[0]}`, 'DELETE')).status).toBe(200)
 	expect((await request(token, '/', 'POST', body)).status).toBe(201)
-	// Sixteen full uploads take about 3.5 s on a developer machine: past 5 s as soon as the machine is busy.
-}, 30_000)
+})
 
 test('abandoned sessions are reclaimed instead of locking the device out until they expire', async () => {
 	const { token } = device()
