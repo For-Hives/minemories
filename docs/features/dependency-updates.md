@@ -4,6 +4,18 @@ Renovate uses `renovate.json`. Bun dependencies, Gradle tooling, CI actions and 
 
 Since December 2026, patches and minors of the npm packages and CI actions merge on their own once every gate is green. A minor of a 0.x package, a Bun update, a major, Better Auth, Polar, three, the AWS SDK, the Gradle tooling and the Garage image wait for a person.
 
+Renovate does not read `bun.lock`: it only compares the ranges written in each `package.json` with the registry. A `^` range that already allows the new version looked up to date while the lockfile stayed behind, so Bun dependencies use `rangeStrategy: "bump"`: every update raises the range and the lockfile together. Packages that only appear in the lockfile (transitive ones) are still not proposed; `bun audit` in CI covers their known flaws.
+
+The three day delay is written twice, because two programs choose versions. `minimumReleaseAge` in `renovate.json` decides which update Renovate proposes. Renovate then runs a plain `bun install`, and Bun picks the newest version the range allows, for the package itself and for everything it depends on: a proposal of `^11.28.0` could lock an 11.29.0 published the day before. `minimumReleaseAge` in the root `bunfig.toml` (259200 seconds) makes Bun wait three days too. Keep both values equal. The delay only applies when Bun picks a version: `bun install --frozen-lockfile`, in CI and in production, still installs what `bun.lock` says. `apps/api/bunfig.toml` only configures the API tests.
+
+The cost: a security fix published less than three days ago waits as well. Renovate still opens its pull request without delay (`vulnerabilityAlerts`), but Bun refuses to lock the new version, so the lockfile is not updated and CI stays red. If a fix cannot wait, a person reads the release and adds the exact version to `bunfig.toml`, then removes the line once the three days have passed:
+
+```toml
+minimumReleaseAgeExcludes = ["package@1.2.3"]
+```
+
+A package released together with others (`@sentry/*`, `@orpc/*`) needs one entry for each of them; the error of `bun install` names the ones still blocked.
+
 The four lookup failures reported in #4 came from runtime dependencies resolved as if they all lived on Maven Central:
 
 - `com.mojang:minecraft` now uses the official Mojang manifest, turned into stable release versions by the Renovate custom datasource.
