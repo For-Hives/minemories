@@ -82,6 +82,7 @@ import { TieredObjects } from './tiered-objects'
 import { TimelapseFiles } from './timelapse-files'
 import { TimelapseIndex } from './timelapse-index'
 import { TimelapseMaintenance } from './timelapse-maintenance'
+import { unsentBytes } from './unsent-bytes'
 import { cleanupUploads, uploadRouter } from './uploads'
 import { webOrigins } from './web-origins'
 
@@ -93,6 +94,8 @@ const roadmap = createRoadmap({
 	...(githubWebhook ? { ttlMs: WEBHOOK_CACHE_MS } : {}),
 })
 const MAX_MEMORY_BYTES = 100 * 1024 * 1024
+/** Coolify kills the container 30 s after SIGTERM: the API exits before that, whatever is still running. */
+const SHUTDOWN_LIMIT_MS = 25_000
 const pairingCodePattern = /^\d{6}$/
 
 interface ApiContext {
@@ -790,16 +793,31 @@ if (import.meta.main) {
 		setInterval(() => diagnostics.cleanup(), 3_600_000),
 	]
 	let shutdownPromise: Promise<void> | null = null
-	const stopApi = async () => {
-		for (const interval of intervals) clearInterval(interval)
+	const finishWork = async () => {
 		await Promise.all([
-			server.stop(),
 			timelapseMaintenance.stop(),
 			coldStorageMaintenance?.stop(),
 			objectDeletions.stop(),
 			uploadCleanup,
 		])
+		// The proxy keeps sending requests here until the process exits, so the port stays open while one is running:
+		// closing it first would answer 502 to the other visitors.
+		// biome-ignore lint/performance/noAwaitInLoops: Bun has no event for the last request, so this polls.
+		while (server.pendingRequests > 0 || unsentBytes(port) > 0) await Bun.sleep(50)
+		await server.stop()
+	}
+	const stopApi = async () => {
+		for (const interval of intervals) clearInterval(interval)
+		await Promise.race([
+			finishWork(),
+			Bun.sleep(SHUTDOWN_LIMIT_MS).then(() =>
+				console.warn('Stopping with unfinished requests: the time limit is over.')
+			),
+		])
+		// SQLite transactions are synchronous, so none can be half done here. Exit at once: what is still running would
+		// write to a closed database.
 		database.close()
+		process.exit(0)
 	}
 	const shutdown = () => {
 		shutdownPromise ??= stopApi()
