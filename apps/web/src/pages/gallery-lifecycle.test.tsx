@@ -957,8 +957,9 @@ test('a name kept in this browser moves to the account once, then the browser fo
 	mocks.serverProfiles.mockResolvedValue([{ key: worldKey, name: 'From the account', cover: null }])
 	page()
 	expect(await screen.findByRole('heading', { level: 3, name: 'From the account' })).toBeTruthy()
+	// The heading may show from a first read, made before the captures are listed: the read that follows them forgets.
+	await waitFor(() => expect(localStorage.getItem('minemories-stack-names')).toBe('{}'))
 	expect(mocks.renameServer).not.toHaveBeenCalled()
-	expect(localStorage.getItem('minemories-stack-names')).toBe('{}')
 })
 
 test('renaming a server saves on the account; a refusal brings the previous name back and says so', async () => {
