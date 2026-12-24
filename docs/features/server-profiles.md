@@ -28,7 +28,7 @@ new name at once and brings the previous one back with a message if the account 
 browser by older versions (`minemories-stack-names`, `#server`) is sent to the account once, unless the account
 already has one, then removed from the browser. The names of the account show without waiting for it. A read of the
 profiles sent before a rename was saved never brings the previous name back: the name on screen stays until the next
-read.
+read. A refused rename protects nothing: the name saved before it, or the latest one of the account, shows again.
 
 The name titles the owner's share links (`place` in `/api/shared/:token`) and is the default title of a first
 publication. Public pages keep the publication's own title.
