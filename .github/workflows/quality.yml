@@ -190,7 +190,15 @@ jobs:
       - name: Check and build ${{ matrix.loader }} for Minecraft ${{ matrix.minecraft }}
         env:
           MINEMORIES_MOD_DIR: ${{ matrix.dir }}
-        run: node scripts/gradle.mjs ":${{ matrix.project }}:build"
+        # Maven Central sometimes answers HTTP 429 when all the cells ask at once. Only that case is tried again.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/gradle.mjs ":${{ matrix.project }}:build" 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
+            if [ "$attempt" -lt 3 ]; then echo "::warning::Maven answered 429, attempt $attempt of 3"; sleep $((attempt * 60)); fi
+          done
+          exit 1
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
         with:
