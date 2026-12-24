@@ -928,6 +928,10 @@ export class ViewerScene {
 		const { width, height } = this.canvas.getBoundingClientRect()
 		if (width < 1 || height < 1) return
 		this.renderer.setSize(width, height, false)
+		// The canvas is floored to whole pixels, three rounds the viewport: give it the canvas size, or the last pass is resampled.
+		// Read the density from the renderer: a resize while the camera moves comes with `ratio` at its resting value.
+		const density = this.renderer.getPixelRatio()
+		this.renderer.setViewport(0, 0, this.canvas.width / density, this.canvas.height / density)
 		this.effects.resize(width, height, ratio)
 		this.camera.aspect = width / height
 		this.camera.updateProjectionMatrix()
