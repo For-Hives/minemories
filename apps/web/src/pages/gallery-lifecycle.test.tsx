@@ -949,7 +949,8 @@ test('a name kept in this browser moves to the account once, then the browser fo
 	page()
 	expect(await screen.findByRole('heading', { level: 3, name: 'Old local name' })).toBeTruthy()
 	expect(mocks.renameServer).toHaveBeenCalledWith({ key: worldKey, name: 'Old local name' })
-	expect(localStorage.getItem('minemories-stack-names')).toBe('{}')
+	// The name shows before the account has it: the browser forgets it once it is saved.
+	await waitFor(() => expect(localStorage.getItem('minemories-stack-names')).toBe('{}'))
 	// An account name wins over a stale local one, which is forgotten without being sent.
 	cleanup()
 	mocks.renameServer.mockClear()
