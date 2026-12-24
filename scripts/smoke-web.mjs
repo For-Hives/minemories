@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
  * Usage: `node scripts/smoke-web.mjs <base URL> [--indexable]`. Without `--indexable` (pre-launch), every response must
  * carry `X-Robots-Tag: noindex`; with it, public pages must not, while private routes and 404s still must. The two other
  * indexing locks of the build are checked the same way: `robots.txt` (`Disallow: /`) and the home page's meta robots.
+ * Every response must also carry the security headers (`securityHeaders`).
  */
 
 export const appShellMarker = '<div id="app"></div>'
@@ -199,6 +200,21 @@ export function checkResponse(expectation, response, { base, indexable = false }
 	]
 }
 
+/** The security headers of deploy/nginx.web.conf, expected on every response whatever its status. */
+export const securityHeaders = {
+	'x-content-type-options': 'nosniff',
+	'referrer-policy': 'strict-origin-when-cross-origin',
+	'x-frame-options': 'DENY',
+	'permissions-policy': 'camera=(), geolocation=(), microphone=()',
+	'strict-transport-security': 'max-age=2592000',
+}
+
+export function securityFailures(headers) {
+	return Object.entries(securityHeaders)
+		.filter(([name, value]) => headers[name] !== value)
+		.map(([name]) => `unexpected ${name}: ${headers[name] ?? 'none'}`)
+}
+
 /** The response at the end of a redirect: anything but a 200 page means a chain or a dead target. */
 export function hopFailures(target) {
 	return target.status === 200
@@ -239,7 +255,10 @@ export async function runSmoke({ base, indexable }, fetchImpl = fetch) {
 	const checked = await Promise.all(
 		list.map(async expectation => {
 			const response = await request(base, expectation.path, fetchImpl)
-			const failures = checkResponse(expectation, response, { base, indexable })
+			const failures = [
+				...checkResponse(expectation, response, { base, indexable }),
+				...securityFailures(response.headers),
+			]
 			// One hop only: the page a redirect names must answer itself, not redirect again.
 			if (expectation.status === 301 && expectation.location && !failures.length) {
 				const target = await request(base, expectation.location, fetchImpl)
