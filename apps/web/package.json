@@ -26,14 +26,14 @@
 		"react-markdown": "^10.1.0",
 		"react-router": "^8.5.5",
 		"tailwindcss": "^4.3.5",
-		"three": "^0.187.0"
+		"three": "^0.188.0"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.66.1",
 		"@testing-library/react": "^16.3.3",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@types/three": "0.187.0",
+		"@types/three": "0.188.0",
 		"@vitest/coverage-v8": "5.1.2",
 		"jsdom": "^31.3.0",
 		"typescript": "7.1.2",

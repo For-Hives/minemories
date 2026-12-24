@@ -10,6 +10,7 @@ import { blendPlan, isCutout, TRANSLUCENT_ALPHA_TEST } from './lib/glb-alpha'
 import { type GlbCategory, isGlbCategory, meshVisible, presentCategories } from './lib/glb-categories'
 import { hasLegacySrgbColours, legacyEmissiveToLinear } from './lib/glb-colours'
 import { buildLightVolume, buildLightVolumeAsync, type ImportedLight, lightSourcesFrom } from './lib/light-volume'
+import { keepSkyLightMatte } from './lib/matte-sky-light'
 import { dayDelta, Glide } from './lib/transitions'
 import { faithfulSkyLight, type Rgb, srgbFactorToLinear, type ViewerLighting } from './lib/viewer-lighting'
 import type { BlockBounds, BlockPoint } from './lib/world-evolution'
@@ -256,6 +257,7 @@ export class ViewerScene {
 	constructor(canvas: HTMLCanvasElement, events: ViewerSceneEvents) {
 		this.canvas = canvas
 		this.events = events
+		keepSkyLightMatte()
 		this.renderer = new THREE.WebGLRenderer({
 			canvas,
 			antialias: true,
@@ -928,6 +930,10 @@ export class ViewerScene {
 		const { width, height } = this.canvas.getBoundingClientRect()
 		if (width < 1 || height < 1) return
 		this.renderer.setSize(width, height, false)
+		// The canvas is floored to whole pixels, three rounds the viewport: give it the canvas size, or the last pass is resampled.
+		// Read the density from the renderer: a resize while the camera moves comes with `ratio` at its resting value.
+		const density = this.renderer.getPixelRatio()
+		this.renderer.setViewport(0, 0, this.canvas.width / density, this.canvas.height / density)
 		this.effects.resize(width, height, ratio)
 		this.camera.aspect = width / height
 		this.camera.updateProjectionMatrix()

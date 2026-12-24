@@ -1259,6 +1259,9 @@ export function createLook({ renderer, scene, camera, quality = 'high', focus = 
 	function setSize(w, h) {
 		if (!w || !h) return
 		renderer.setSize(w, h, false)
+		// The canvas is floored to whole pixels, three rounds the viewport: give it the canvas size, or the last pass is resampled.
+		const density = renderer.getPixelRatio()
+		renderer.setViewport(0, 0, renderer.domElement.width / density, renderer.domElement.height / density)
 		// Density ceiling: the composer works in HalfFloat (+ MSAA in high), expensive at DPR 2.
 		composer.setPixelRatio(Math.min(renderer.getPixelRatio(), high ? 1.5 : 1))
 		composer.setSize(w, h)

@@ -111,6 +111,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { ConvexHull } from 'three/addons/math/ConvexHull.js'
 import { emissiveToLegacy, hasLegacySrgbColours } from '../lib/glb-colours'
+import { keepSkyLightMatte } from '../lib/matte-sky-light'
 // v11 (animation pass): pure curve tools (named eases, key tracks, closed-form springs). No state: the film stays a pure function of time.
 import { EASE, track, springKick, springStep, window4, smooth as smoothQuintic } from './anim/curves.js'
 
@@ -5085,6 +5086,7 @@ export function mount(target, opts = {}) {
 		return Number.isFinite(v) && v > 0 ? v : 2
 	}
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelCap(innerWidth, innerHeight)))
+	keepSkyLightMatte()
 	renderer.outputColorSpace = THREE.SRGBColorSpace
 	renderer.toneMapping = THREE.ACESFilmicToneMapping
 	renderer.toneMappingExposure = 1.2
