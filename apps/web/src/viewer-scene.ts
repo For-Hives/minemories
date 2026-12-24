@@ -10,6 +10,7 @@ import { blendPlan, isCutout, TRANSLUCENT_ALPHA_TEST } from './lib/glb-alpha'
 import { type GlbCategory, isGlbCategory, meshVisible, presentCategories } from './lib/glb-categories'
 import { hasLegacySrgbColours, legacyEmissiveToLinear } from './lib/glb-colours'
 import { buildLightVolume, buildLightVolumeAsync, type ImportedLight, lightSourcesFrom } from './lib/light-volume'
+import { keepSkyLightMatte } from './lib/matte-sky-light'
 import { dayDelta, Glide } from './lib/transitions'
 import { faithfulSkyLight, type Rgb, srgbFactorToLinear, type ViewerLighting } from './lib/viewer-lighting'
 import type { BlockBounds, BlockPoint } from './lib/world-evolution'
@@ -256,6 +257,7 @@ export class ViewerScene {
 	constructor(canvas: HTMLCanvasElement, events: ViewerSceneEvents) {
 		this.canvas = canvas
 		this.events = events
+		keepSkyLightMatte()
 		this.renderer = new THREE.WebGLRenderer({
 			canvas,
 			antialias: true,
