@@ -21,6 +21,22 @@ const componentCounts = new Map([
 	['MAT4', 16],
 ])
 
+/**
+ * Why a document that failed the geometry checks is over the two size limits, if it is: the same
+ * sums as `accessors`, on whatever the document declares.
+ */
+export function geometrySizeRefusal(document: JsonObject): 'glb_geometry_bytes' | 'glb_accessor_elements' | null {
+	let elements = 0
+	let decodedBytes = 0
+	for (const entry of objects(document.accessors) ?? []) {
+		const count = integer(entry.count, 1) ? entry.count : 0
+		elements += count
+		decodedBytes += count * (componentCounts.get(entry.type as string) ?? 0) * 4
+	}
+	if (decodedBytes > MAX_GLB_GEOMETRY_BYTES) return 'glb_geometry_bytes'
+	return elements > MAX_GLB_ACCESSOR_ELEMENTS ? 'glb_accessor_elements' : null
+}
+
 export interface BufferView {
 	buffer: number
 	offset: number

@@ -109,6 +109,12 @@ final class DiagnosticsClient {
           this, context.withUpload(new DiagnosticReport.Upload(sizeBytes, offsetBytes, chunks)));
     }
 
+    /** What kind of capture this is, so a failure can be told apart by path and size. */
+    void capture(String kind, String writer, String mode, int radius) {
+      owner.context(
+          this, context.withCapture(new DiagnosticReport.Capture(kind, writer, mode, radius)));
+    }
+
     /** A fixed reason code for a failure the caller classified itself. */
     void detail(String code) {
       owner.context(this, context.withDetail(code));

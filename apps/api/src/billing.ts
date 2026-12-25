@@ -23,37 +23,39 @@ export function createBilling(
 	const ledger = config ? new BillingLedger(database, config) : null
 	const plugins = config
 		? [
-				polar({
-					client:
-						client ??
-						createPolarCore({
-							environment: config.environment,
-							accessToken: config.accessToken,
-							organizationId: config.organizationId,
-							timeout: 20,
-						}),
-					// Creating a Minemories account does not send its identity to a payment provider.
-					createCustomerOnSignUp: false,
-					use: [
-						checkout({
-							products: config.products,
-							authenticatedUsersOnly: true,
-							successUrl: `${config.returnUrl}?billing=return`,
-							returnUrl: config.returnUrl,
-							customerIpAddress: false,
-						}),
-						portal({ returnUrl: config.returnUrl }),
-						webhooks({
-							secret: config.webhookSecret,
-							onPayload: event => {
-								const delivery = deliveryContext.getStore()
-								if (!(delivery && ledger)) throw new Error('Missing verified billing delivery context.')
-								ledger.accept(delivery, event)
-								return Promise.resolve()
-							},
-						}),
-					],
-				}),
+				withoutMeters(
+					polar({
+						client:
+							client ??
+							createPolarCore({
+								environment: config.environment,
+								accessToken: config.accessToken,
+								organizationId: config.organizationId,
+								timeout: 20,
+							}),
+						// Creating a Minemories account does not send its identity to a payment provider.
+						createCustomerOnSignUp: false,
+						use: [
+							checkout({
+								products: config.products,
+								authenticatedUsersOnly: true,
+								successUrl: `${config.returnUrl}?billing=return`,
+								returnUrl: config.returnUrl,
+								customerIpAddress: false,
+							}),
+							portal({ returnUrl: config.returnUrl }),
+							webhooks({
+								secret: config.webhookSecret,
+								onPayload: event => {
+									const delivery = deliveryContext.getStore()
+									if (!(delivery && ledger)) throw new Error('Missing verified billing delivery context.')
+									ledger.accept(delivery, event)
+									return Promise.resolve()
+								},
+							}),
+						],
+					})
+				),
 			]
 		: []
 	async function handle(request: Request, handler: Handler): Promise<Response> {
@@ -71,6 +73,16 @@ export function createBilling(
 		return response
 	}
 	return { config, plugins, handle }
+}
+
+/**
+ * Minemories sends no usage events to Polar, so the portal's meters list has nothing to show. With
+ * `createCustomerOnSignUp: false` it also answered 500 to every account without a Polar customer, so the route is
+ * removed: Better Auth answers 404 without calling Polar.
+ */
+function withoutMeters(plugin: ReturnType<typeof polar>) {
+	const { meters: _meters, ...endpoints } = plugin.endpoints
+	return { ...plugin, endpoints }
 }
 
 async function handleWebhook(request: Request, handler: Handler): Promise<Response> {

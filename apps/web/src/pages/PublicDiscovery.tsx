@@ -57,20 +57,11 @@ function useCategoryLabels() {
 function StateCard({ status, card }: { status: Publication; card: Ref<HTMLDivElement> }) {
 	const { t } = useI18n()
 	const states: Record<PublicationState, [string, string]> = {
-		private: [
-			t('Private'),
-			t('Only you can see this capture. Nothing is public until a moderator approves a submission.'),
-		],
-		pending: [
-			t('Awaiting moderation'),
-			t('A moderator reviews your submission before it appears in the public gallery.'),
-		],
-		approved: [t('Published'), t('Everyone can see this capture in the public gallery.')],
-		rejected: [t('publication.state.rejected'), t('A moderator refused this submission. Change it and submit again.')],
-		revoked: [
-			t('Withdrawn'),
-			t('You withdrew this capture from the public gallery. You can submit it again at any time.'),
-		],
+		private: [t('Private'), t('Only you can see this memory.')],
+		pending: [t('Awaiting moderation'), t('We check it before it goes public.')],
+		approved: [t('Published'), t('Everyone can see it in the public gallery.')],
+		rejected: [t('publication.state.rejected'), t('We turned it down. Change it and send it again.')],
+		revoked: [t('Withdrawn'), t('You took it out of the public gallery. You can send it again anytime.')],
 	}
 	const [label, meaning] = states[status.state]
 	return (
@@ -150,7 +141,7 @@ function WithdrawControl({ busy, onConfirm }: { busy: boolean; onConfirm: () => 
 	return (
 		<fieldset className="mm-publication-confirm">
 			<legend>{t('Withdraw publication?')}</legend>
-			<p>{t('The capture leaves the public gallery but stays in yours.')}</p>
+			<p>{t('It leaves the public gallery and stays in yours.')}</p>
 			<div>
 				<button
 					type="button"
@@ -330,8 +321,8 @@ export function PublicationPanel({
 
 	const fieldId = `publication-${memory.id}`
 	return (
-		<section ref={panel} aria-label={t('Public publication')} className="mm-publication">
-			<h4>{t('Publish in the public gallery')}</h4>
+		<section ref={panel} aria-label={t('Make public')} className="mm-publication">
+			<h4>{t('Make public')}</h4>
 			{status && <StateCard status={status} card={card} />}
 			{loading && <p className="mm-publication-loading">{t('Checking…')}</p>}
 			{failed && (
@@ -389,16 +380,10 @@ export function PublicationPanel({
 				/>
 				<label className="mm-publication-consent">
 					<input type="checkbox" checked={consent} onChange={event => setConsent(event.currentTarget.checked)} />
-					<span>
-						{t(
-							'I want this GLB and its thumbnail to be accessible to everyone after moderation, including captured text and textures.'
-						)}
-					</span>
+					<span>{t('Everyone can see this memory once we approve it, text on signs included.')}</span>
 				</label>
 				<p className="mm-publication-note">
-					{t(
-						'Every new submission replaces the publication and requires moderation again. Link sharing stays separate.'
-					)}
+					{t('Sending it again replaces the public version, and we check it again. Your share links don’t change.')}
 				</p>
 				{error && <p role="alert">{t(error)}</p>}
 				<p role="status" className="mm-publication-notice">

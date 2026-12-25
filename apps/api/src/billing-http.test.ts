@@ -89,6 +89,12 @@ test('real Better Auth and Polar SDK isolate checkout identity and verify signed
 		expect(portal.status).toBe(200)
 		expect(await portal.json()).toEqual({ url: 'https://sandbox.polar.sh/portal/test', redirect: false })
 		expect(calls.at(-1)?.body).toEqual({ external_customer_id: user.id, return_url: 'http://localhost:5173/gallery' })
+		const providerCalls = calls.length
+		for (const path of ['/customer/meters/list', '/customer/meters/list/']) {
+			const meters = await handle(new Request(`http://localhost:3001/api/auth${path}`, { headers: { cookie } }))
+			expect(meters.status).toBe(404)
+		}
+		expect(calls).toHaveLength(providerCalls)
 		expect(
 			(
 				await handle(

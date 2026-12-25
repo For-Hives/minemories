@@ -3,8 +3,9 @@
 //
 // `-Pminemories.prod=false` keeps the JAR exactly as the loader plugin produced it (dev behaviour).
 // By default (true) the final JAR task (`remapJar` with Loom, `jar` otherwise) is rewritten in place:
-//   - classes lose their debug attributes (what `javac -g:none` would drop: SourceFile, LineNumberTable,
-//     LocalVariableTable, LocalVariableTypeTable) and the SpotBugs annotations, and get a fresh constant pool;
+//   - classes lose their local variable tables (LocalVariableTable, LocalVariableTypeTable) and the SpotBugs
+//     annotations, and get a fresh constant pool. SourceFile and LineNumberTable stay: without them a
+//     diagnostic names the method that failed but not the line, and one method often has several failure sites;
 //   - JSON resources are minified, and lang files lose keys identical to en_us (the game falls back to it);
 //   - signatures, module descriptors, Markdown and `.gitkeep` files are left out;
 //   - every entry is DEFLATED at level 9.
@@ -109,7 +110,8 @@ class ProdJar {
         // No reader handed to the writer: the constant pool is rebuilt without the entries the debug attributes used.
         ClassWriter writer = new ClassWriter(0)
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
-            @Override void visitSource(String source, String debug) {}
+            // The file name stays; the SourceDebugExtension (JSR-45 mappings) does not.
+            @Override void visitSource(String source, String debug) { super.visitSource(source, null) }
             @Override AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 return unwanted(descriptor) ? null : super.visitAnnotation(descriptor, visible)
             }
@@ -122,7 +124,6 @@ class ProdJar {
             @Override MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exceptions) {
                 def mv = super.visitMethod(access, name, desc, sig, exceptions)
                 return mv == null ? null : new MethodVisitor(Opcodes.ASM9, mv) {
-                    @Override void visitLineNumber(int line, Label start) {}
                     @Override void visitLocalVariable(String n, String d, String s, Label a, Label b, int index) {}
                     @Override AnnotationVisitor visitAnnotation(String d, boolean v) { return unwanted(d) ? null : super.visitAnnotation(d, v) }
                 }

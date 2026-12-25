@@ -99,14 +99,29 @@ final class DiagnosticReport {
   private static final Pattern CODE = Pattern.compile("[a-z][a-z0-9_]{0,63}");
   private static final Pattern ARCH = Pattern.compile("[a-z0-9_-]{1,16}");
 
-  /** The last HTTP exchange of an upload: its kind, the attempts made and what the API answered. */
-  record Http(String request, int attempts, int status, String error, long retryAfterSeconds) {
+  /**
+   * The last HTTP exchange of an upload: its kind, the attempts made and what the API answered,
+   * with the {@code reason} it gives when one {@code error} code covers several refusals.
+   */
+  record Http(
+      String request,
+      int attempts,
+      int status,
+      String error,
+      String reason,
+      long retryAfterSeconds) {
+    /** A response without a {@code reason}: every refusal but a refused file. */
+    Http(String request, int attempts, int status, String error, long retryAfterSeconds) {
+      this(request, attempts, status, error, null, retryAfterSeconds);
+    }
+
     Http {
       if (!List.of("initialize", "chunk", "complete").contains(request))
         throw new IllegalArgumentException("request");
       attempts = Math.max(1, Math.min(3, attempts));
       status = status >= 100 && status <= 599 ? status : 0;
       error = error != null && CODE.matcher(error).matches() ? error : null;
+      reason = reason != null && CODE.matcher(reason).matches() ? reason : null;
       retryAfterSeconds = retryAfterSeconds < 0 ? -1 : Math.min(86_400, retryAfterSeconds);
     }
   }
@@ -140,27 +155,54 @@ final class DiagnosticReport {
   }
 
   /**
+   * What kind of capture failed: asked by the player or started while idle, written in memory or
+   * through the disk spool, around the player or on a selection, and how far it reached (half of
+   * its widest horizontal side, in blocks). Never where it was taken.
+   */
+  record Capture(String kind, String writer, String mode, int radius) {
+    Capture {
+      if (!List.of("manual", "afk").contains(kind)) throw new IllegalArgumentException("kind");
+      if (!List.of("memory", "spool").contains(writer))
+        throw new IllegalArgumentException("writer");
+      if (!List.of("around", "selection").contains(mode))
+        throw new IllegalArgumentException("mode");
+      radius = Math.max(0, Math.min(4096, radius));
+    }
+  }
+
+  /**
    * Typed context of a failure. Every field is optional and bounded; none is a free-form string.
    */
   record Context(
-      Environment environment, Http http, Upload upload, String detail, List<String> causes) {
-    static final Context EMPTY = new Context(null, null, null, null, List.of());
+      Environment environment,
+      Http http,
+      Upload upload,
+      Capture capture,
+      String detail,
+      String origin,
+      List<String> causes) {
+    static final Context EMPTY = new Context(null, null, null, null, null, null, List.of());
 
     Context {
       detail = detail != null && CODE.matcher(detail).matches() ? detail : null;
+      origin = "minemories".equals(origin) || "other".equals(origin) ? origin : null;
       causes = List.copyOf(causes);
     }
 
     Context withHttp(Http value) {
-      return new Context(environment, value, upload, detail, causes);
+      return new Context(environment, value, upload, capture, detail, origin, causes);
     }
 
     Context withUpload(Upload value) {
-      return new Context(environment, http, value, detail, causes);
+      return new Context(environment, http, value, capture, detail, origin, causes);
+    }
+
+    Context withCapture(Capture value) {
+      return new Context(environment, http, upload, value, detail, origin, causes);
     }
 
     Context withDetail(String value) {
-      return new Context(environment, http, upload, value, causes);
+      return new Context(environment, http, upload, capture, value, origin, causes);
     }
   }
 
@@ -217,14 +259,21 @@ final class DiagnosticReport {
       Context collected) {
     String detail = collected.detail();
     if (detail == null) detail = detailOf(error);
+    var read = new java.util.IdentityHashMap<Throwable, StackTraceElement[]>();
     Context context =
         new Context(
-            Environment.current(), collected.http(), collected.upload(), detail, causes(error));
+            Environment.current(),
+            collected.http(),
+            collected.upload(),
+            collected.capture(),
+            detail,
+            origin(error, read),
+            causes(error));
     return new DiagnosticReport(
         phase,
         versions,
         correlationId,
-        sanitizeException(rootCause(error)),
+        sanitizeException(rootCause(error), read),
         recentBreadcrumbs(breadcrumbs),
         context);
   }
@@ -232,6 +281,9 @@ final class DiagnosticReport {
   private static String detailOf(Throwable error) {
     Throwable current = error;
     for (int index = 0; current != null && index < 8; index++) {
+      // Which online limit a capture went over: `glb_limit_geometry_bytes`, `glb_limit_images`, …
+      if (current instanceof dev.minemories.core.GlbLimitException limit)
+        return "glb_limit_" + limit.limit().replace('-', '_');
       if (current instanceof Detailed detailed) {
         try {
           return detailed.diagnosticDetail();
@@ -246,6 +298,32 @@ final class DiagnosticReport {
       }
     }
     return null;
+  }
+
+  /**
+   * {@code minemories} when a frame of the failure is ours, anywhere in its cause chain and however
+   * deep in the stack; {@code other} for a failure of the game, the loader or another mod that the
+   * crash hook only witnessed. The 24 reported frames alone cannot tell: they are the top of one
+   * stack.
+   */
+  private static String origin(
+      Throwable error, java.util.Map<Throwable, StackTraceElement[]> read) {
+    Throwable current = error;
+    var seen =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Throwable, Boolean>());
+    for (int depth = 0; current != null && depth < 8 && seen.add(current); depth++) {
+      StackTraceElement[] trace = trace(current, read);
+      for (int index = 0; trace != null && index < Math.min(trace.length, 1024); index++)
+        if (trace[index] != null && trace[index].getClassName().startsWith("dev.minemories."))
+          return "minemories";
+      try {
+        current = current.getCause();
+      } catch (RuntimeException ignored) {
+        // A mod-defined Throwable can override getCause: what was read so far decides.
+        break;
+      }
+    }
+    return "other";
   }
 
   /** Types of the exceptions wrapped around the root cause, outermost first. */
@@ -363,6 +441,7 @@ final class DiagnosticReport {
                 value.get("attempts").getAsInt(),
                 value.has("status") ? value.get("status").getAsInt() : 0,
                 value.has("error") ? value.get("error").getAsString() : null,
+                value.has("reason") ? value.get("reason").getAsString() : null,
                 value.has("retryAfterSeconds") ? value.get("retryAfterSeconds").getAsLong() : -1);
       }
     } catch (RuntimeException ignored) {
@@ -380,6 +459,20 @@ final class DiagnosticReport {
     } catch (RuntimeException ignored) {
       upload = null;
     }
+    Capture capture = null;
+    try {
+      if (json.has("capture")) {
+        JsonObject value = json.getAsJsonObject("capture");
+        capture =
+            new Capture(
+                value.get("kind").getAsString(),
+                value.get("writer").getAsString(),
+                value.get("mode").getAsString(),
+                value.get("radius").getAsInt());
+      }
+    } catch (RuntimeException ignored) {
+      capture = null;
+    }
     try {
       if (json.has("detail")) detail = json.get("detail").getAsString();
       if (json.has("causes"))
@@ -389,7 +482,13 @@ final class DiagnosticReport {
     } catch (RuntimeException ignored) {
       causes.clear();
     }
-    return new Context(environment, http, upload, detail, causes);
+    String origin = null;
+    try {
+      if (json.has("origin")) origin = json.get("origin").getAsString();
+    } catch (RuntimeException ignored) {
+      origin = null;
+    }
+    return new Context(environment, http, upload, capture, detail, origin, causes);
   }
 
   private static Throwable rootCause(Throwable error) {
@@ -469,6 +568,7 @@ final class DiagnosticReport {
       http.addProperty("attempts", value.attempts());
       if (value.status() != 0) http.addProperty("status", value.status());
       if (value.error() != null) http.addProperty("error", value.error());
+      if (value.reason() != null) http.addProperty("reason", value.reason());
       if (value.retryAfterSeconds() >= 0)
         http.addProperty("retryAfterSeconds", value.retryAfterSeconds());
       json.add("http", http);
@@ -481,7 +581,17 @@ final class DiagnosticReport {
       upload.addProperty("chunks", value.chunks());
       json.add("upload", upload);
     }
+    if (context.capture() != null) {
+      var value = context.capture();
+      JsonObject capture = new JsonObject();
+      capture.addProperty("kind", value.kind());
+      capture.addProperty("writer", value.writer());
+      capture.addProperty("mode", value.mode());
+      capture.addProperty("radius", value.radius());
+      json.add("capture", capture);
+    }
     if (context.detail() != null) json.addProperty("detail", context.detail());
+    if (context.origin() != null) json.addProperty("origin", context.origin());
     if (!context.causes().isEmpty()) {
       JsonArray causes = new JsonArray();
       for (String type : context.causes()) causes.add(type);
@@ -490,18 +600,30 @@ final class DiagnosticReport {
     return json;
   }
 
-  private static ExceptionData sanitizeException(Throwable error) {
+  /**
+   * Each stack is read once: a mod-defined Throwable can override getStackTrace, and its error
+   * message is never included.
+   */
+  private static StackTraceElement[] trace(
+      Throwable error, java.util.Map<Throwable, StackTraceElement[]> read) {
+    if (read.containsKey(error)) return read.get(error);
+    StackTraceElement[] trace;
+    try {
+      trace = error.getStackTrace();
+    } catch (RuntimeException ignored) {
+      trace = null;
+    }
+    read.put(error, trace);
+    return trace;
+  }
+
+  private static ExceptionData sanitizeException(
+      Throwable error, java.util.Map<Throwable, StackTraceElement[]> read) {
     String type = error == null ? null : error.getClass().getName();
     if (!safeClassName(type)) type = "java.lang.Throwable";
     List<Frame> frames = new ArrayList<>();
     if (error != null) {
-      StackTraceElement[] trace;
-      try {
-        trace = error.getStackTrace();
-      } catch (RuntimeException ignored) {
-        // A mod-defined Throwable can override getStackTrace. Never include its error message.
-        trace = null;
-      }
+      StackTraceElement[] trace = trace(error, read);
       if (trace != null) {
         for (int index = 0;
             index < Math.min(trace.length, MAX_INSPECTED_FRAMES) && frames.size() < MAX_FRAMES;

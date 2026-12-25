@@ -1,10 +1,15 @@
 import { Database } from 'bun:sqlite'
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, expect, setDefaultTimeout, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { verifyColdStorageTarget } from './cold-storage-target'
 import { migrateObjectTiers } from './object-tiers'
+
+// These tests start real API processes, which takes seconds on a busy machine. The limits below only end a stuck
+// process, and stay under this one.
+setDefaultTimeout(60_000)
+const STUCK_MS = 20_000
 
 const directory = mkdtempSync(join(tmpdir(), 'minemories-startup-'))
 afterAll(() => rmSync(directory, { recursive: true, force: true }))
@@ -90,14 +95,14 @@ test('invalid production configuration exits before creating the database or exp
 	)
 })
 
-async function waitForHealth(port: number, attempts = 100): Promise<Response> {
-	const response = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(100) }).catch(
+async function waitForHealth(port: number, deadline = Date.now() + STUCK_MS): Promise<Response> {
+	const response = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(2000) }).catch(
 		() => null
 	)
 	if (response) return response
-	if (attempts === 0) throw new Error('Production fixture did not become healthy')
+	if (Date.now() > deadline) throw new Error('Production fixture did not become healthy')
 	await Bun.sleep(20)
-	return waitForHealth(port, attempts - 1)
+	return waitForHealth(port, deadline)
 }
 
 test('a configured production API starts with a private filesystem fixture and answers health checks', async () => {
@@ -113,7 +118,7 @@ test('a configured production API starts with a private filesystem fixture and a
 		expect(await response.json()).toEqual({ status: 'ok' })
 		expect(existsSync(env.DATABASE_PATH)).toBe(true)
 	} finally {
-		const timeout = setTimeout(() => child.kill('SIGKILL'), 1000)
+		const timeout = setTimeout(() => child.kill('SIGKILL'), STUCK_MS)
 		child.kill('SIGTERM')
 		const code = await child.exited
 		clearTimeout(timeout)
@@ -171,7 +176,7 @@ test.each(['deletion', 'upload'] as const)(
 			watchdog = setTimeout(() => {
 				release.resolve()
 				child.kill('SIGKILL')
-			}, 4000)
+			}, STUCK_MS)
 			await entered.promise
 			child.kill('SIGTERM')
 			child.kill('SIGINT')

@@ -63,6 +63,21 @@ export async function temporalFixture() {
 			)
 			return { id, key }
 		},
+		/** Many captures at once, in this order and one transaction: hundreds of separate commits made tests time out. */
+		async addMany(metadatas: unknown[], payload = data) {
+			const rows = metadatas.map(metadata => {
+				const id = randomUUID()
+				return { id, key: `owner/${id}.glb`, metadata }
+			})
+			await Promise.all(rows.map(row => writeFile(local(row.key), payload)))
+			const insert = db.query(
+				'INSERT INTO memories(id,user_id,object_key,size,deleted_at,metadata_json) VALUES (?,?,?,?,NULL,?)'
+			)
+			db.transaction(() => {
+				for (const row of rows) insert.run(row.id, 'owner', row.key, payload.length, JSON.stringify(row.metadata))
+			})()
+			return rows.map(({ id, key }) => ({ id, key }))
+		},
 		key(id: string) {
 			return (db.query('SELECT object_key FROM memories WHERE id=?').get(id) as { object_key: string }).object_key
 		},

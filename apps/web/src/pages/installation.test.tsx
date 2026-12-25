@@ -177,7 +177,7 @@ test('the welcome screen guesses the computer, lets the visitor correct it and o
 	// The chosen button disappears with the list: focus returns to the toggle, not to the top of the page.
 	expect(document.activeElement).toBe(button('Ce n’est pas ça\u00a0? Changer'))
 	expect(stored().system).toBe('linux')
-	expect(screen.getByRole('link', { name: /^Voir tous les téléchargements/ }).getAttribute('href')).toBe('/downloads')
+	expect(document.querySelector('a.install-way[href="/downloads"]')?.textContent).toBe('Tous les téléchargements')
 	expect(screen.getByRole('link', { name: /^Avec l’app CurseForge/ }).getAttribute('href')).toBe(
 		'https://www.curseforge.com/minecraft/mc-mods/minemories'
 	)
@@ -267,9 +267,9 @@ test('the guided installation, version first: Windows, 1.21.11, Fabric, the file
 	expect(panelTitle()).toBe('Ton premier souvenir est là.')
 	expect(document.activeElement).toBe(heading())
 	expect(document.querySelector('progress')).toBeNull()
-	expect(screen.getByRole('link', { name: /^Découvre les captures/ }).getAttribute('href')).toBe('/how-it-works')
+	expect(screen.getByRole('link', { name: 'Voir comment ça marche →' }).getAttribute('href')).toBe('/how-it-works')
 	expect(stored()).toMatchObject({ minecraft: '1.21.11', loader: 'fabric', way: 'file', step: 'done', active: true })
-	fireEvent.click(button('Recommencer et effacer mes choix'))
+	fireEvent.click(button('Recommencer'))
 	expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Installation guidée/ }))
 	expect(stored()).toEqual({
 		minecraft: '',
@@ -354,7 +354,7 @@ test('the version change keeps a loader the new version has and clears one it la
 	next()
 	expect(radio('Fabric').checked).toBe(true)
 	fireEvent.click(radio('NeoForge'))
-	expect(text()).toContain('Quilt\u00a0: prends le JAR Fabric.')
+	expect(text()).toContain('Quilt\u00a0: prends le fichier Fabric.')
 	fireEvent.click(button('← Retour'))
 	fireEvent.click(version('1.21.11'))
 	next()
@@ -498,7 +498,7 @@ test('in English the guide has no accented text and quotes the mod’s own label
 	fireEvent.click(version('1.21.1'))
 	next()
 	fireEvent.click(radio('Fabric'))
-	expect(text()).toContain('Quilt: take the Fabric JAR.')
+	expect(text()).toContain('Quilt: use the Fabric file.')
 	next()
 	fireEvent.click(radio(/^I add the file myself/))
 	next()

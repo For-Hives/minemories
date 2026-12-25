@@ -1,4 +1,4 @@
-plugins { id 'dev.architectury.loom-remap' version '1.17.493' }
+plugins { id 'dev.architectury.loom-remap' version '1.17.495' }
 
 // Minecraft 1.18.2 runs on Java 17 and an older client API. The shared 1.21.1 sources are copied
 // and adapted mechanically here (see adaptSources) instead of being forked.
@@ -9,7 +9,11 @@ group = 'dev.minemories'
 base { archivesName = 'minemories-forge-mc1.18.2' }
 
 repositories {
-    mavenCentral()
+    // Loader artifacts come from the loaders' own mavens: asking Central first only adds requests, and a 429 there
+    // fails the build instead of falling through to the next repository.
+    mavenCentral {
+        content { excludeGroupByRegex 'net\\.(fabricmc|neoforged|minecraftforge)(\\..*)?' }
+    }
     maven { url = 'https://maven.fabricmc.net/' }
 }
 sourceSets { gametest { compileClasspath += sourceSets.main.compileClasspath; runtimeClasspath += sourceSets.main.runtimeClasspath } }

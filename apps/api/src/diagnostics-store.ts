@@ -15,6 +15,32 @@ export type IngestionResult =
 	| 'consent_required'
 	| 'unauthorized'
 const HOUR = 3_600_000
+const OURS = 'dev.minemories.'
+/**
+ * What makes two reports the same issue: the failure type, where it happened and why.
+ *
+ * Frames count by class and method only. Line numbers move with every release and JDK builds disagree on
+ * them, which split one failure into several issues. A crash is keyed from its first Minemories frame when it
+ * has one: the frames above it are the game's and the loader's plumbing, shared by unrelated crashes.
+ */
+export function diagnosticFingerprint(report: Diagnostic): string {
+	const frames = report.exception.frames
+	const first = report.phase === 'crash' ? frames.findIndex(frame => frame.className.startsWith(OURS)) : 0
+	const http = report.context?.http
+	return createHash('sha256')
+		.update(
+			JSON.stringify([
+				report.source,
+				report.phase,
+				report.exception.type,
+				...frames.slice(Math.max(0, first), Math.max(0, first) + 5).map(frame => [frame.className, frame.methodName]),
+				...(http ? [[http.request, http.status, http.error]] : []),
+				...(http?.reason ? [[http.reason]] : []),
+				...(report.source === 'mod' && report.context?.detail ? [[report.context.detail]] : []),
+			])
+		)
+		.digest('hex')
+}
 export class DiagnosticsStore {
 	constructor(
 		readonly database: Database,
@@ -148,23 +174,7 @@ export class DiagnosticsStore {
 			.query(`INSERT INTO diagnostic_rates(device_id, window_at, count) VALUES (?, ?, 1)
 		 ON CONFLICT(device_id) DO UPDATE SET count = count + 1`)
 			.run(device.id, now)
-		const fingerprint = createHash('sha256')
-			.update(
-				JSON.stringify([
-					report.source,
-					report.phase,
-					report.exception.type,
-					...report.exception.frames
-						.slice(0, 5)
-						.map(frame => [frame.className, frame.methodName, frame.fileName, frame.lineNumber]),
-					// Only reports that carry them are split by refusal and failure reason: older ones keep their fingerprint.
-					...(report.context?.http
-						? [[report.context.http.request, report.context.http.status, report.context.http.error]]
-						: []),
-					...(report.source === 'mod' && report.context?.detail ? [[report.context.detail]] : []),
-				])
-			)
-			.digest('hex')
+		const fingerprint = diagnosticFingerprint(report)
 		this.database
 			.query(`INSERT INTO diagnostic_reports(device_id, id, user_id, received_at, fingerprint, report_json)
 		 VALUES (?, ?, ?, ?, ?, ?)`)

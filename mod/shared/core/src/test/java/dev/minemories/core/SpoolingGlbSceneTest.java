@@ -617,13 +617,23 @@ final class SpoolingGlbSceneTest {
   }
 
   @Test
-  void unsupportedSpoolFilesystemFailsBeforeAcceptingData() throws IOException {
+  void spoolStartsOnAFileSystemWithoutFileKeys() throws IOException {
     Path archive = temporary.resolve("spool.zip");
     try (var fileSystem =
         java.nio.file.FileSystems.newFileSystem(
             java.net.URI.create("jar:" + archive.toUri()), java.util.Map.of("create", "true"))) {
       Path parent = fileSystem.getPath("/spools");
-      assertThrows(IOException.class, () -> new SpoolingGlbScene(parent));
+      // Like every Windows volume, the zip file system answers no file key.
+      assertNull(
+          Files.readAttributes(
+                  fileSystem.getPath("/"), java.nio.file.attribute.BasicFileAttributes.class)
+              .fileKey());
+      try (var scene = new SpoolingGlbScene(parent)) {
+        assertFalse(scene.hasGeometry());
+        try (var children = Files.list(parent)) {
+          assertEquals(1, children.count());
+        }
+      }
       try (var children = Files.list(parent)) {
         assertEquals(0, children.count());
       }

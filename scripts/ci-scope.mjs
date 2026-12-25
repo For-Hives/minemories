@@ -8,6 +8,7 @@ import { appendFileSync } from 'node:fs'
 const shared = [
 	/^package\.json$/,
 	/^bun\.lock$/,
+	/^bunfig\.toml$/,
 	/^biome\.json$/,
 	/^\.bun-version$/,
 	/^\.github\/(actions\/|workflows\/quality\.yml$)/,
@@ -22,9 +23,11 @@ const rules = {
 		// /versions bundles the curated release notes and checks its parser against the shared fixture.
 		/^mod\/release-notes\//,
 		/^scripts\/discord\/fixtures\//,
-		/^scripts\/(hero-assets\/|brand\/|boot-screen\/|build-web|prerender-web|smoke-web)/,
+		/^scripts\/(hero-assets\/|brand\/|boot-screen\/|build-web|prerender-web|smoke-web|e2e-web)/,
 		// The nginx configuration of the static front end.
 		/^deploy\/nginx\.web\.conf$/,
+		// The production build of the static front end.
+		/^railpack\.web\.json$/,
 		// The brand tests read the canonical logo.
 		/^design\/logo\//,
 	],
@@ -34,6 +37,8 @@ const rules = {
 		/^packages\/api-contract\//,
 		/^scripts\/(check-api-coverage|garage-integration)/,
 		/^docker-compose\.yml$/,
+		// The production build of the API.
+		/^railpack\.api\.json$/,
 		// The API parses curated release notes against the fixture shared with the Discord script and the site.
 		/^scripts\/discord\/fixtures\//,
 	],

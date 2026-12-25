@@ -11,6 +11,8 @@ import {
 	locationTarget,
 	parseArguments,
 	runSmoke,
+	securityFailures,
+	securityHeaders,
 } from './smoke-web.mjs'
 
 const base = 'https://example.org'
@@ -127,9 +129,12 @@ test('a retired URL goes to its final page in one hop', () => {
 test('runSmoke follows each expected redirect once and fails when its target redirects again', async () => {
 	const fakeFetch = async url => {
 		if (url === `${base}/changelog`)
-			return new Response('', { status: 301, headers: { location: '/versions', ...blocked } })
+			return new Response('', { status: 301, headers: { location: '/versions', ...blocked, ...securityHeaders } })
 		if (url === `${base}/versions`) return new Response('', { status: 301, headers: { location: '/elsewhere' } })
-		return new Response('<script src="/assets/app-1.js"></script>', { status: 200, headers: blocked })
+		return new Response('<script src="/assets/app-1.js"></script>', {
+			status: 200,
+			headers: { ...blocked, ...securityHeaders },
+		})
 	}
 	const results = await runSmoke({ base, indexable: false }, fakeFetch)
 	const changelog = results.find(result => result.path === '/changelog')
@@ -153,7 +158,10 @@ test('runSmoke checks every expectation plus a hashed asset found in the home pa
 	const fakeFetch = async (url, init) => {
 		requested.push(url)
 		assert.equal(init.redirect, 'manual')
-		return new Response('<script src="/assets/app-1.js"></script>', { status: 200, headers: blocked })
+		return new Response('<script src="/assets/app-1.js"></script>', {
+			status: 200,
+			headers: { ...blocked, ...securityHeaders },
+		})
 	}
 	const results = await runSmoke({ base, indexable: false }, fakeFetch)
 	assert.equal(results.length, expectations.length + 1)
@@ -212,6 +220,19 @@ test('the private routes are the same in nginx (shell + noindex), the indexable 
 			.map(expectation => expectation.path.split('/')[1])
 	)
 	assert.deepEqual([...smoked].sort(), readable)
+})
+
+test('nginx sends the security headers on every status, and no location drops the server-level headers', async () => {
+	assert.deepEqual(securityFailures(securityHeaders), [])
+	assert.deepEqual(securityFailures({ ...securityHeaders, 'x-frame-options': undefined }), [
+		'unexpected x-frame-options: none',
+	])
+	const bare = await runSmoke({ base, indexable: false }, async () => new Response('', { status: 404 }))
+	assert.ok(bare.at(-1).failures.includes('unexpected x-content-type-options: none'))
+	const config = readFileSync(new URL('../deploy/nginx.web.conf', import.meta.url), 'utf8')
+	const added = [...config.matchAll(/^( *)add_header (\S+) "([^"]*)" always;$/gm)]
+	assert.deepEqual(Object.fromEntries(added.map(([, , name, value]) => [name.toLowerCase(), value])), securityHeaders)
+	for (const [line, indent] of config.matchAll(/^( *)add_header .*$/gm)) assert.equal(indent.length, 4, line)
 })
 
 test('after launch, canonical, alternates, og:url and sitemap entries must name the host under test', () => {

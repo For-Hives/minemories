@@ -436,7 +436,10 @@ class ChunkedUploaderTest {
         start(
             exchange -> {
               if (exchange.getRequestURI().getPath().endsWith("/complete"))
-                respond(exchange, 400, "{\"error\":\"invalid_glb_or_checksum\"}");
+                respond(
+                    exchange,
+                    400,
+                    "{\"error\":\"invalid_glb_or_checksum\",\"reason\":\"glb_geometry_bytes\"}");
               else if (exchange.getRequestMethod().equals("PUT"))
                 respond(exchange, 200, "{\"offset\":20}");
               else respond(exchange, 200, session(0, false));
@@ -450,6 +453,7 @@ class ChunkedUploaderTest {
     assertEquals("complete", http.request());
     assertEquals(400, http.status());
     assertEquals("invalid_glb_or_checksum", http.error());
+    assertEquals("glb_geometry_bytes", http.reason());
     assertEquals(1, http.attempts());
   }
 

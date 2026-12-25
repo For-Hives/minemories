@@ -469,6 +469,12 @@ public final class GlbScene {
         nodes.size(),
         accessors.size(),
         views.size());
+    long vertexTotal = 0, indexTotal = 0;
+    for (Part part : parts.values()) {
+      vertexTotal += part.vertices;
+      indexTotal += part.indexCount;
+    }
+    GlbLimits.checkGeometry(vertexTotal, indexTotal);
     byte[] bin = binary.toByteArray();
     int jsonLength = align4(jsonBytes.length),
         binLength = align4(bin.length),

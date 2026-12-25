@@ -1,0 +1,3 @@
+[install]
+# Same delay as renovate.json: Renovate runs a plain `bun install`, which would otherwise lock the newest version of the range.
+minimumReleaseAge = 86400

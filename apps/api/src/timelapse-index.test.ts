@@ -118,16 +118,16 @@ test('bounded bidirectional windows resume around an existing state and never in
 	const f = await temporalFixture()
 	try {
 		const index = new TimelapseIndex(f.db)
-		const rows = await Promise.all(
-			Array.from({ length: 300 }, async (_, number) => {
-				const frame = await f.add(
-					{ ...frameMetadata, capturedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, number)).toISOString() },
-					payload
-				)
-				index.put(frame.id)
-				return frame
-			})
+		const rows = await f.addMany(
+			Array.from({ length: 300 }, (_, number) => ({
+				...frameMetadata,
+				capturedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, number)).toISOString(),
+			})),
+			payload
 		)
+		f.db.transaction(() => {
+			for (const row of rows) index.put(row.id)
+		})()
 		const middle = rows[150]
 		if (!middle) throw new Error('Missing middle frame')
 		const page = index.frames('owner', options(middle.id))
@@ -316,12 +316,14 @@ test('a large world returns its most recent frames and reports the truncation', 
 	const f = await temporalFixture()
 	try {
 		const index = new TimelapseIndex(f.db)
-		const ids: string[] = []
-		for (let second = 0; second < WORLD_EVOLUTION_FRAMES + 2; second++) {
-			const captureStartedAt = new Date(Date.UTC(2026, 9, 15, 1, 0, second)).toISOString()
-			// biome-ignore lint/performance/noAwaitInLoops: frames are inserted in a deterministic order.
-			ids.push((await f.add({ ...frameMetadata, captureStartedAt }, payload)).id)
-		}
+		const frames = await f.addMany(
+			Array.from({ length: WORLD_EVOLUTION_FRAMES + 2 }, (_, second) => ({
+				...frameMetadata,
+				captureStartedAt: new Date(Date.UTC(2026, 9, 15, 1, 0, second)).toISOString(),
+			})),
+			payload
+		)
+		const ids = frames.map(frame => frame.id)
 		const world = index.world('owner', ids[0] as string)
 		expect(world.totalFrames).toBe(WORLD_EVOLUTION_FRAMES + 2)
 		expect(world.truncated).toBe(true)
@@ -345,6 +347,38 @@ test('an index created before world keys gains the column and is rebuilt', async
 		migrateTimelapseIndex(f.db)
 		expect(f.db.query('SELECT COUNT(*) AS count FROM timelapse_index').get()).toEqual({ count: 0 })
 		expect(new TimelapseIndex(f.db).world('owner', memory.id).frames.map(frame => frame.id)).toEqual([memory.id])
+	} finally {
+		await f.close()
+	}
+})
+
+test('a shared world names every capture after the place, keeps valid icons only and is empty once nothing is left', async () => {
+	const f = await temporalFixture()
+	try {
+		const index = new TimelapseIndex(f.db)
+		const icon = 'data:image/png;base64,iVBORw0KGgo='
+		const first = await f.add(
+			{ ...frameMetadata, worldName: 'Lake base', captureStartedAt: `${base}.1Z`, icon },
+			payload
+		)
+		const second = await f.add({ ...frameMetadata, captureStartedAt: `${base}.2Z` }, payload)
+		const third = await f.add({ ...frameMetadata, captureStartedAt: `${base}.3Z` }, payload)
+		const key = index.worldKeyOf('owner', first.id)
+		expect(index.world('owner', first.id).frames).toHaveLength(3)
+		// Rows written before the icon was validated, or by hand, must not reach a visitor.
+		f.db.query('UPDATE memories SET metadata_json=? WHERE id=?').run('{not json', second.id)
+		f.db.query('UPDATE memories SET metadata_json=? WHERE id=?').run('{"icon":"javascript:alert(1)"}', third.id)
+		const named = index.sharedWorld('owner', key, 'My base')
+		expect(named?.name).toBe('My base')
+		expect(named?.frames.map(frame => [frame.id, frame.name, frame.image])).toEqual([
+			[first.id, 'My base', icon],
+			[second.id, 'My base', null],
+			[third.id, 'My base', null],
+		])
+		expect(named).not.toHaveProperty('worldKey')
+		expect(index.sharedWorld('owner', key, null)?.name).toBe(index.world('owner', third.id).name)
+		f.db.query('UPDATE memories SET deleted_at=1').run()
+		expect(index.sharedWorld('owner', key, null)).toBeNull()
 	} finally {
 		await f.close()
 	}

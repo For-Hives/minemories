@@ -16,8 +16,7 @@ const metadataMessages: PageMetadata[] = [
 	{
 		path: '/explore',
 		title: 'Public gallery of Minecraft builds in 3D',
-		description:
-			'Minecraft builds other players chose to share, checked before they go up. Walk around them in 3D in your browser.',
+		description: 'Minecraft builds other players chose to share. Walk around them in 3D in your browser.',
 		indexable: false,
 		language: 'en',
 	},
@@ -25,7 +24,7 @@ const metadataMessages: PageMetadata[] = [
 		path: '/sharing',
 		title: 'Share a Minecraft build in 3D with a link',
 		description:
-			'A link to your 3D memory. The other person opens it in their browser, without Minecraft or an account. You stop sharing whenever you want.',
+			'Send a link to your base in 3D. Your friends open it in their browser, no Minecraft or account needed.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -34,7 +33,7 @@ const metadataMessages: PageMetadata[] = [
 		path: '/',
 		title: 'Minemories: your Minecraft builds in 3D',
 		description:
-			'A Minecraft Java mod that keeps a 3D copy of your base. Open it in your browser and send your friends a link to walk around it.',
+			'A Minecraft Java mod that saves your base in 3D. Walk around it in your browser and send your friends the link.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -43,7 +42,7 @@ const metadataMessages: PageMetadata[] = [
 		path: '/concept',
 		title: 'See your Minecraft world in 3D in the browser',
 		description:
-			'Minemories keeps an area of your Java world and lets you walk around it in 3D in the browser. What it does, and what it doesn’t.',
+			'Minemories saves an area of your Java world in 3D, and you walk around it in your browser. What it does and doesn’t do.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -52,7 +51,7 @@ const metadataMessages: PageMetadata[] = [
 		path: '/how-it-works',
 		title: 'How Minemories captures your Minecraft build',
 		description:
-			'A memory on demand or while you’re AFK, a 3D file on your computer, a private gallery if you connect the game. What goes online, and when.',
+			'Press M or go AFK: the mod saves a 3D file on your computer. Connect the game to find it in your private gallery.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -69,8 +68,7 @@ const metadataMessages: PageMetadata[] = [
 	{
 		path: '/downloads',
 		title: 'Download Minemories for Fabric, Forge and NeoForge',
-		description:
-			'The Minemories JAR for each supported Minecraft Java version and each loader, with the Java version it needs and its SHA-256 checksum.',
+		description: 'The Minemories mod file for each Minecraft Java version and loader, with the Java version it needs.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -87,16 +85,15 @@ const metadataMessages: PageMetadata[] = [
 		path: '/server-closing',
 		title: 'Minecraft server closing: keep your builds',
 		description:
-			'End of season, wipe, SMP closing: keep your base in 3D before it goes, with no admin rights and nothing to install on the server.',
+			'Keep your base in 3D before your server closes or wipes. No admin rights needed, nothing to install on the server.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
 	},
 	{
 		path: '/safety',
-		title: 'Is Minemories safe? Mod, children and privacy',
-		description:
-			'Where to download the mod, what goes online and when, who sees your child’s memories, how to delete everything.',
+		title: 'Minemories safety: the mod, children and privacy',
+		description: 'Where to get the mod, what goes online, who sees your child’s memories and how to delete everything.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -105,7 +102,7 @@ const metadataMessages: PageMetadata[] = [
 		path: '/guides/minecraft-blender',
 		title: 'Export a Minecraft build to Blender (GLB)',
 		description:
-			'Export an area of your Minecraft Java world as GLB from the game, textures and lights included, in multiplayer and with mods. Blender import step by step.',
+			'Export part of your Minecraft Java world as a GLB from the game, with textures and lights, in multiplayer and with mods. Then import it into Blender.',
 		indexable: true,
 		language: 'en',
 		articleDate: '2026-11-10',
@@ -114,14 +111,14 @@ const metadataMessages: PageMetadata[] = [
 	{
 		path: '/roadmap',
 		title: 'Roadmap · Minemories',
-		description: 'What the Minemories team is building right now and what’s coming next.',
+		description: 'What we’re building now, and what’s next.',
 		indexable: false,
 		language: 'en',
 	},
 	{
 		path: '/faq',
 		title: 'Minemories questions: versions, safety, sharing',
-		description: 'Bedrock? Your version? The server? What goes online? Who sees your memories? The short answers.',
+		description: 'Short answers about versions, servers, what goes online and who sees your memories.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
@@ -129,25 +126,24 @@ const metadataMessages: PageMetadata[] = [
 	{
 		path: '/privacy',
 		title: 'Privacy · Minemories',
-		description:
-			'Your account, private gallery, sharing links, capture retention, mod diagnostics, optional public-page diagnostics and mod download requests.',
+		description: 'What Minemories keeps, what it sends, and how to delete everything.',
 		indexable: true,
 		language: 'en',
-		updated: '2026-11-13',
+		updated: '2026-11-24',
 	},
 	{
 		path: '/terms',
 		title: 'Minemories terms of use',
-		description: 'The rules for this beta: keep your backups, and respect other players when you capture and share.',
+		description: 'The rules for this beta: keep your backups and respect other players.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-10',
 	},
 	{
 		path: '/legal',
-		title: 'About Minemories and legal notice',
+		title: 'Minemories legal notice',
 		description:
-			'Who publishes Minemories, who hosts it and how to reach them: an independent project, not affiliated with Mojang or Microsoft.',
+			'Who publishes and hosts Minemories, and how to reach them. An independent project, not affiliated with Mojang or Microsoft.',
 		indexable: true,
 		language: 'en',
 		updated: '2026-11-13',
@@ -158,6 +154,20 @@ const privateMessages: PageMetadata[] = [
 	{
 		path: '/login',
 		title: 'Sign in · Minemories',
+		description: 'Your Minemories space.',
+		indexable: false,
+		language: 'en',
+	},
+	{
+		path: '/login/forgot',
+		title: 'Forgot your password? · Minemories',
+		description: 'Your Minemories space.',
+		indexable: false,
+		language: 'en',
+	},
+	{
+		path: '/login/reset',
+		title: 'Choose a new password · Minemories',
 		description: 'Your Minemories space.',
 		indexable: false,
 		language: 'en',

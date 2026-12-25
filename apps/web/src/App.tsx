@@ -18,6 +18,12 @@ import { WebObservability } from './observability/WebObservability'
 
 const HomePage = lazy(() => import('./pages/HomePage').then(module => ({ default: module.HomePage })))
 const AuthPage = lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })))
+const ForgotPasswordPage = lazy(() =>
+	import('./pages/PasswordResetPages').then(module => ({ default: module.ForgotPasswordPage }))
+)
+const ResetPasswordPage = lazy(() =>
+	import('./pages/PasswordResetPages').then(module => ({ default: module.ResetPasswordPage }))
+)
 const AccountPage = lazy(() => import('./pages/AccountPage').then(module => ({ default: module.AccountPage })))
 const GalleryPage = lazy(() => import('./pages/GalleryPage').then(module => ({ default: module.GalleryPage })))
 const ViewerPage = lazy(() => import('./pages/ViewerPage').then(module => ({ default: module.ViewerPage })))
@@ -141,8 +147,14 @@ export function App() {
 		return () => window.clearTimeout(timeout)
 	}, [notice])
 	return (
-		// Every page renders in its URL's language; the browser's language is only suggested.
-		<I18nProvider key={route.prefix} initialLocale={route.locale} suggestLocale onLocaleChange={changeLanguage}>
+		// Every page renders in its URL's language. The browser's language is only suggested on the unprefixed (English)
+		// pages: a /fr/… URL is already a language someone chose, so it is never second-guessed.
+		<I18nProvider
+			key={route.prefix}
+			initialLocale={route.locale}
+			suggestLocale={!route.prefix}
+			onLocaleChange={changeLanguage}
+		>
 			<AppContext.Provider value={context}>
 				<BrowserRouter basename={route.prefix || '/'}>
 					<RouteMetadata />
@@ -293,6 +305,22 @@ export function App() {
 								element={
 									<Page>
 										<AuthPage mode="login" />
+									</Page>
+								}
+							/>
+							<Route
+								path="/login/forgot"
+								element={
+									<Page>
+										<ForgotPasswordPage />
+									</Page>
+								}
+							/>
+							<Route
+								path="/login/reset"
+								element={
+									<Page>
+										<ResetPasswordPage />
 									</Page>
 								}
 							/>

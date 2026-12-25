@@ -1,14 +1,73 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended"],
-	"dependencyDashboardAutoclose": true,
+	"minimumReleaseAge": "1 day",
+	"internalChecksFilter": "strict",
+	"platformAutomerge": false,
+	"vulnerabilityAlerts": {
+		"enabled": true,
+		"minimumReleaseAge": null,
+		"addLabels": ["security"]
+	},
+	"osvVulnerabilityAlerts": true,
+	"dependencyDashboard": {
+		"autoclose": true
+	},
 	"customDatasources": {
 		"minecraft": {
 			"format": "json",
 			"transformTemplates": ["{\"releases\": versions[type=\"release\"].{\"version\": id}}"]
 		}
 	},
+	"customManagers": [
+		{
+			"customType": "regex",
+			"description": "Railpack builds production with its own Bun pin: it moves in the same pull request as .bun-version (scripts/ci-scope.test.mjs checks they are equal).",
+			"managerFilePatterns": ["/^railpack\\.(?:api|web)\\.json$/"],
+			"matchStrings": ["\"bun\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+			"depNameTemplate": "bun",
+			"datasourceTemplate": "npm"
+		}
+	],
 	"packageRules": [
+		{
+			"description": "Renovate does not read bun.lock: without this, a new version already allowed by a ^ range is never proposed and the lockfile stays behind. Engines are left out: their ranges say what still works, not what is installed.",
+			"matchManagers": ["bun"],
+			"matchDepTypes": ["dependencies", "devDependencies"],
+			"rangeStrategy": "bump"
+		},
+		{
+			"description": "Site, API and CI: patches and minors merge on their own once every gate is green (Renovate waits for the checks itself, platformAutomerge is off). Gradle tooling is left out, because the nightly job builds the mod for the players from main; so are the compose files, because Garage stores the players' files. No limit on open pull requests: majors waiting for a review would take every slot.",
+			"matchManagers": ["bun", "github-actions"],
+			"matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+			"automerge": true,
+			"prConcurrentLimit": 0
+		},
+		{
+			"description": "A 0.x package may break its API in a minor: read by a person.",
+			"matchCurrentVersion": "/^[~^]?v?0\\./",
+			"matchUpdateTypes": ["minor"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "Bun runs the API in production (Railpack) and the checks do not build that image: read by a person.",
+			"matchPackageNames": ["bun"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "Not really covered by the checks: Better Auth migrates the production database at startup, Polar is only tested against a fake server, the look of the 3D rendering is not compared, and the AWS SDK carries the players' files. Read by a person.",
+			"matchPackageNames": ["better-auth", "@polar-sh/**", "three", "@types/three", "@aws-sdk/**"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
+		{
+			"description": "A major or a replacement is never merged on its own. The label is the one Vigie reads to announce it on Discord.",
+			"matchUpdateTypes": ["major", "replacement"],
+			"automerge": false,
+			"addLabels": ["major"]
+		},
 		{
 			"description": "Runtime target follows mod/targets.json; changing it requires in-game validation.",
 			"matchPackageNames": ["com.mojang:minecraft"],

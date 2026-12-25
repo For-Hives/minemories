@@ -50,7 +50,7 @@ On first launch, Gradle downloads the game dependencies; later launches only rec
 
 ## Mod interface
 
-In a world, open the pause menu and click **Minemories**; the button is also in the options screen. The **M** key, rebindable in the controls, opens the menu even when a modpack uses a custom pause menu. A player who is not signed in yet also gets, once per world join, a clickable chat message that opens this menu.
+In a world, press **M** (rebindable in the controls) to open the menu. It is also an icon in the Options screen, next to "Credits & Attribution". A player who is not signed in yet also gets, once per world join, a clickable chat message that opens this menu.
 
 The home screen is deliberately minimal: the connection status, the six-digit gallery code field (with a link to the website to find it) and three large icon actions: **Take a memory**, **Auto memories** (on by default) and **My memories** (local captures). The **Settings** button opens the advanced settings screen: API, local folder, local or selection export, AFK, storage, remote world, diagnostics, suggested areas and account sign-out. The defaults are described in [zero-configuration install](docs/features/first-run-defaults.md).
 
@@ -77,7 +77,7 @@ To quickly test the local flow, run `bun api:dev`, `bun web:dev` and `bun mod:de
 
 `bun <script>` is Bun's shortcut for `bun run <script>`, except for built-in commands such as `build`: use `bun run build` for the repository script. In CI, `bun check` does not rewrite any file.
 
-`bun format` applies the Biome 2.5.15 configuration: tabs, 120 columns and optional semicolons. For Java, `bun mod:check` applies Spotless and runs JUnit, JaCoCo and SpotBugs; `bun mod:check:ci` checks without modifying. The `:core` tests also check the GLB container with invalid inputs and extreme coordinates. Menu trials and in-game GLB rendering are still required before claiming support for a loader.
+`bun format` applies the Biome 2.6.8 configuration: tabs, 120 columns and optional semicolons. For Java, `bun mod:check` applies Spotless and runs JUnit, JaCoCo and SpotBugs; `bun mod:check:ci` checks without modifying. The `:core` tests also check the GLB container with invalid inputs and extreme coordinates. Menu trials and in-game GLB rendering are still required before claiming support for a loader.
 
 ## Storage and data
 

@@ -4,7 +4,7 @@
 
 - Code, comments, docs, commit messages and PR text are written in English. French only lives in translation catalogs (`apps/web/src/i18n/locales/*.json` other than the English ones, and the mod's `lang/*.json` files other than `en_*.json`) and in tests that check those translations.
 
-- Site copy is short and plain: one idea per sentence, a person or the mod as the subject ("you", "the mod"), no stacked nouns or filler. Readers skim, so fewer words get read more. Changing an English string renames its key in every `locales/*.json`; French uses "tu" and "capture" (not "snapshot").
+- Site copy is short and plain: one idea per sentence, a person or the mod as the subject ("you", "the mod"), no stacked nouns or filler. Readers skim, so fewer words get read more. Changing an English string renames its key in every `locales/*.json`; French uses "tu". Wording follows the mod, whose strings stay as they are: the saved object is "memory" / "souvenir", the action is "capture" / "capturer", never "snapshot".
 
 ## Monorepo Map
 
@@ -23,6 +23,7 @@
 - `bun mod:check` runs `spotlessApply check` and modifies Java files; `bun mod:check:ci` runs `check` without edits.
 - `bun mod` is the local mod tool (`scripts/mod/`): `build`, `test` (headless in-game), `status` (Minecraft x loader grid), `version`, `release`, `storage`, `publish`, `notify`, `jdk`, `ci`; `bun mod <command> --help`. Tests: `node --test scripts/mod/*.test.mjs scripts/mod/*/*.test.mjs`.
 - `bun web:dev` / `bun web:check` / `bun web:build`; `bun api:dev` / `bun api:check` (Biome, typecheck, Bun tests).
+- `bun run web:e2e` builds the site as production does and opens it in Chromium against a real local API (`apps/web/e2e/`, `docs/features/web-foundations.md`). Needs Docker and, once, `bunx playwright install chromium` from `apps/web`.
 - `bun check` is the no-fix aggregate quality gate. `bun run build` checks everything, then builds web and mod.
 - Single TS test: `bun run --filter @minemories/web test -- src/lib/glb.test.ts`.
 - Java (from `mod/1.21.1/`): `./gradlew :core:test --tests "dev.minemories.core.GlbSceneTest"`.
@@ -34,7 +35,7 @@
 - Core JaCoCo (runs on `check`): 90% line, 60% branch. Fix coverage with tests, not threshold edits.
 - SpotBugs `ignoreFailures = false`: fix findings locally with a justifying comment; never add broad suppressions.
 - `mod/shared/core` compiles with `-Werror -Xlint:all`; the NeoForge adapter keeps upstream 1.21.1 deprecations visible (`-Xlint:all` only). Do not silence javac output or swap NeoForge APIs without in-game validation.
-- Biome 2.5.15: tabs, single quotes, optional semicolons, 120 columns, recommended rules plus the explicit rules in `biome.json` (complexity <= 15, `noForEach`, no nested ternaries). Run `bun format` after changing TypeScript/CSS/JSON; new suppressions need a local reason. CSS parser supports Tailwind v4 `@theme`.
+- Biome 2.6.8: tabs, single quotes, optional semicolons, 120 columns, recommended rules plus the explicit rules in `biome.json` (complexity <= 15, `noForEach`, no nested ternaries). Run `bun format` after changing TypeScript/CSS/JSON; new suppressions need a local reason. CSS parser supports Tailwind v4 `@theme`.
 - API coverage requires 90% lines and 80% functions per reported file (`apps/api/bunfig.toml`); an LCOV inventory gate rejects missing production sources. Keep text + LCOV reporters enabled.
 - API Bun tests run in separate processes (`--parallel`) so temporary SQLite paths and environment variables cannot leak between suites. Keep HTTP route tests and real oRPC contract tests when upgrading Hono, Better Auth, Bun or oRPC.
 
@@ -47,7 +48,7 @@
 ## GLB + Mod Contract
 
 - Export is a self-contained `.glb`: embedded textures, alpha/emissive, `KHR_lights_punctual` when available. `mod/shared/core` must drop quads with non-finite positions/UVs and invalid light positions (regression: `GlbSceneTest`); never emit NaN/Infinity.
-- The `/installation` guide shows real in-game screenshots (pause-menu Minemories button, M menu, `/minemories export` in chat) taken by `mod/1.21.11/fabric/src/gametest/.../GuideScreenshotsGameTest.java`. Changing that button's place or label, the M menu (`SimpleHubScreen`) or the export command syntax means regenerating them in the same PR: `apps/web/src/assets/tutorial/game/README.md`.
+- The `/installation` guide shows a real in-game screenshot of the M menu, taken by `mod/1.21.11/fabric/src/gametest/.../GuideScreenshotsGameTest.java`, which also keeps the `/minemories export` chat shot for the Blender guide. The pause menu has no Minemories button any more (it is an icon in Options). Changing the M menu (`SimpleHubScreen`) or the export command syntax means regenerating them in the same PR: `apps/web/src/assets/tutorial/game/README.md`.
 - Any GLB/texture/selection/render change needs: unit test + visual validation in Blender or Minecraft + doc update. Tests alone are insufficient (`docs/concepts/development-workflow.md`).
 - Mod screens take the look in use (vanilla, resource pack, modpack) instead of painting their own: panels, separators, button faces and tabs go through Minecraft's textures and sprites (`UiTheme`, `VanillaGui`, `FaceButton`), text uses vanilla's white and gray, and only the accents in `UiTheme.ACCENTS` stay fixed (contrast-tested on light and dark). Never `fill` an opaque colour behind UI; `VanillaGui` exists once per Minecraft family (`docs/features/mod-interface-look.md`).
 - Mod writes `~/export/capture.glb` locally by default; the folder is configurable. AFK captures are enabled by default (5 minutes idle, at most every 4 hours, radius 32), including while paused or unfocused; preserve an explicit stored disable preference. M opens a simple interface with pairing, manual capture/upload and AFK toggle; timing/radius, local folder and custom API are advanced settings. The official API defaults to `https://api.minemories.net`. Upload requires pairing: the viewer issues a 6-digit code (5-min expiry, single use), `/minemories pair <code>` exchanges it for a device token in `config/minemories.properties`; paired AFK captures upload automatically, unpaired captures stay local, and `/minemories upload` sends a file manually. Commands: `/minemories` (or `help`) lists every command in the chat, clickable and typed into the chat box, never run; `/minemories select first|second|status|clear`, `/minemories export [<radius 2-128>|selection]`. Chat messages are translated (`minemories.help.*`, `minemories.chat.*`).

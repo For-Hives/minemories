@@ -9,7 +9,7 @@ import * as z from 'zod'
 import { AccountSecurity } from './account-security'
 import { AdminAccounts } from './admin-accounts'
 import { AdminAnalyticsReader } from './admin-analytics'
-import { bootstrapAdministratorsFromEnvironment, bootstrapTemporaryAdministrator } from './admin-bootstrap'
+import { bootstrapAdministratorsFromEnvironment } from './admin-bootstrap'
 import { AdminInsightsReader } from './admin-insights'
 import { AdminJournalReader } from './admin-journal'
 import { AdminMetrics } from './admin-metrics'
@@ -55,6 +55,7 @@ import {
 	getMemoryFile,
 	getSharedMemory,
 	getSharedPreview,
+	getSharedWorld,
 	hasPairedDevice,
 	listMemories,
 	listTrash,
@@ -68,6 +69,7 @@ import {
 	trashMemory,
 } from './pairing'
 import { PairingAttemptLimiter, pairingAddress, readPairingBody } from './pairing-protection'
+import { pendingResetEmails } from './password-reset'
 import { RequestCounters } from './request-counters'
 import { encodedCapture } from './response-encoding'
 import { createRoadmap, WEBHOOK_CACHE_MS } from './roadmap'
@@ -81,6 +83,7 @@ import { TieredObjects } from './tiered-objects'
 import { TimelapseFiles } from './timelapse-files'
 import { TimelapseIndex } from './timelapse-index'
 import { TimelapseMaintenance } from './timelapse-maintenance'
+import { unsentBytes } from './unsent-bytes'
 import { cleanupUploads, uploadRouter } from './uploads'
 import { webOrigins } from './web-origins'
 
@@ -92,6 +95,8 @@ const roadmap = createRoadmap({
 	...(githubWebhook ? { ttlMs: WEBHOOK_CACHE_MS } : {}),
 })
 const MAX_MEMORY_BYTES = 100 * 1024 * 1024
+/** Coolify kills the container 30 s after SIGTERM: the API exits before that, whatever is still running. */
+const SHUTDOWN_LIMIT_MS = 25_000
 const pairingCodePattern = /^\d{6}$/
 
 interface ApiContext {
@@ -104,7 +109,6 @@ interface ApiContext {
 const os = implement(apiContract).$context<ApiContext>()
 const accountSecurity = new AccountSecurity(database, (await auth.$context).password)
 const adminRoles = new AdminRoles(database)
-bootstrapTemporaryAdministrator(database, adminRoles)
 bootstrapAdministratorsFromEnvironment(database, adminRoles)
 const adminMetrics = new AdminMetrics(database, adminRoles)
 const requestCounters = new RequestCounters(database)
@@ -146,7 +150,7 @@ function accountIdentity(context: ApiContext) {
 }
 function captureObjectKey(access: CaptureStorageAccess, context: ApiContext): string | null {
 	if (access.kind === 'owner') return getMemoryFile(authenticated(context), access.id)?.object_key ?? null
-	if (access.kind === 'shared') return getSharedMemory(access.token)?.objectKey ?? null
+	if (access.kind === 'shared') return getSharedMemory(access.token, access.snapshot)?.objectKey ?? null
 	try {
 		return discovery.file(access.id, context.userId).object_key
 	} catch {
@@ -213,6 +217,11 @@ const router = os.router({
 		world: os.timelapse.world.handler(({ context, input }) =>
 			temporalIndex.world(authenticated(context), input.memoryId)
 		),
+		shared: os.timelapse.shared.handler(({ input }) => {
+			const world = getSharedWorld(input.token)
+			if (!world) throw new ORPCError('NOT_FOUND')
+			return world
+		}),
 	},
 	discovery: {
 		list: os.discovery.list.handler(({ context, input }) => discovery.list(context.userId, input)),
@@ -580,19 +589,17 @@ app.get('/api/public/:id/file', async context => {
 
 app.get('/api/shared/:token/file', async context => {
 	context.header('Cache-Control', 'private, no-store')
-	const shared = getSharedMemory(context.req.param('token'), context.req.query('snapshot'))
+	// Read once: Hono 5 resolves `req.param()` against the outer middleware once the handler has returned,
+	// and the opening is recorded later, when the stream delivers its first chunk.
+	const token = context.req.param('token')
+	const snapshot = context.req.query('snapshot')
+	const sharedKey = () => getSharedMemory(token, snapshot)?.objectKey ?? null
+	const shared = getSharedMemory(token, snapshot)
 	if (!shared) return context.json({ error: 'memory_not_found' }, 404)
 
 	try {
-		const contents = await openAuthorizedCapture(
-			captureFiles,
-			() => getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null,
-			context.req.raw.signal,
-			() =>
-				recordCaptureOpening(
-					database,
-					getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null
-				)
+		const contents = await openAuthorizedCapture(captureFiles, sharedKey, context.req.raw.signal, () =>
+			recordCaptureOpening(database, sharedKey())
 		)
 		if (!contents) return context.json({ error: 'memory_not_found' }, 404)
 		const variant = await variantCapture(context.req.query('variant'), contents)
@@ -604,10 +611,7 @@ app.get('/api/shared/:token/file', async context => {
 			...encoded.headers,
 		})
 	} catch (error) {
-		const availability = archivedAvailability(
-			error,
-			() => getSharedMemory(context.req.param('token'), context.req.query('snapshot'))?.objectKey ?? null
-		)
+		const availability = archivedAvailability(error, sharedKey)
 		if (availability) return context.json({ error: 'memory_restoration_required', availability }, 202)
 		logApiFailure('shared_download_failed', context.get('correlationId'))
 		return context.json({ error: 'memory_storage_unavailable' }, 503)
@@ -629,15 +633,15 @@ app.get('/api/memories/:id/file', async context => {
 	const session = await auth.api.getSession({ headers: context.req.raw.headers })
 	if (!session) return context.json({ error: 'unauthorized' }, 401)
 
-	const memory = getMemoryFile(session.user.id, context.req.param('id'))
+	// Read once, see `/api/shared/:token/file`.
+	const id = context.req.param('id')
+	const memoryKey = () => getMemoryFile(session.user.id, id)?.object_key ?? null
+	const memory = getMemoryFile(session.user.id, id)
 	if (!memory) return context.json({ error: 'memory_not_found' }, 404)
 
 	try {
-		const contents = await openAuthorizedCapture(
-			captureFiles,
-			() => getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null,
-			context.req.raw.signal,
-			() => recordCaptureOpening(database, getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null)
+		const contents = await openAuthorizedCapture(captureFiles, memoryKey, context.req.raw.signal, () =>
+			recordCaptureOpening(database, memoryKey())
 		)
 		if (!contents) return context.json({ error: 'memory_not_found' }, 404)
 		const variant = await variantCapture(context.req.query('variant'), contents)
@@ -649,10 +653,7 @@ app.get('/api/memories/:id/file', async context => {
 			...encoded.headers,
 		})
 	} catch (error) {
-		const availability = archivedAvailability(
-			error,
-			() => getMemoryFile(session.user.id, context.req.param('id'))?.object_key ?? null
-		)
+		const availability = archivedAvailability(error, memoryKey)
 		if (availability) return context.json({ error: 'memory_restoration_required', availability }, 202)
 		logApiFailure('memory_download_failed', context.get('correlationId'))
 		return context.json({ error: 'memory_storage_unavailable' }, 503)
@@ -793,16 +794,31 @@ if (import.meta.main) {
 		setInterval(() => diagnostics.cleanup(), 3_600_000),
 	]
 	let shutdownPromise: Promise<void> | null = null
-	const stopApi = async () => {
-		for (const interval of intervals) clearInterval(interval)
+	const finishWork = async () => {
 		await Promise.all([
-			server.stop(),
 			timelapseMaintenance.stop(),
 			coldStorageMaintenance?.stop(),
 			objectDeletions.stop(),
 			uploadCleanup,
 		])
+		// The proxy keeps sending requests here until the process exits, so the port stays open while one is running:
+		// closing it first would answer 502 to the other visitors.
+		// biome-ignore lint/performance/noAwaitInLoops: Bun has no event for the last request, so this polls.
+		while (server.pendingRequests > 0 || pendingResetEmails() > 0 || unsentBytes(port) > 0) await Bun.sleep(50)
+		await server.stop()
+	}
+	const stopApi = async () => {
+		for (const interval of intervals) clearInterval(interval)
+		await Promise.race([
+			finishWork(),
+			Bun.sleep(SHUTDOWN_LIMIT_MS).then(() =>
+				console.warn('Stopping with unfinished requests: the time limit is over.')
+			),
+		])
+		// SQLite transactions are synchronous, so none can be half done here. Exit at once: what is still running would
+		// write to a closed database.
 		database.close()
+		process.exit(0)
 	}
 	const shutdown = () => {
 		shutdownPromise ??= stopApi()

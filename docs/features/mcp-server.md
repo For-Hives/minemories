@@ -20,7 +20,7 @@ The API exposes a [Model Context Protocol](https://modelcontextprotocol.io) endp
 | `list_role_storage`, `set_role_storage` | Storage limit per role (`user`, `admin`): configured limit, what holders get, holder count. `set_role_storage` takes `{ role, quotaBytes }` in decimal bytes (at most 1e12) or `null` to remove a limit; the change is recorded with `updated_by = operator:mcp`. See [limits by role](account-storage-quota.md#limits-by-role). |
 | `revoke_device` | Unpairs a device immediately. |
 | `list_share_links`, `revoke_share_link` | Share links (never the link secret) and their revocation. |
-| `list_diagnostics`, `get_diagnostic`, `set_diagnostic_state` | Sanitized diagnostic issues and triage (open, in_progress, resolved, ignored). |
+| `list_diagnostics`, `get_diagnostic`, `set_diagnostic_state` | Sanitized diagnostic issues and triage (open, in_progress, resolved, ignored). `list_diagnostics` filters by state, phase, source, version and `origin` (`other` = crashes with no Minemories code in them). |
 | `moderation_summary`, `moderation_queue`, `moderate_publication`, `unpublish_memory` | Public-gallery review queue, approve/reject, take a capture out of the gallery. |
 
 The admin tools call the same services as the admin page (`mcp-admin.ts`), acting as the reserved identity `OPERATOR_ACTOR` (`operator:mcp`, which no Better Auth session can carry), so role rules, the last-administrator guard and moderation logic stay identical. There is deliberately no raw SQL tool and no hard delete of captures: the database also holds sessions and password hashes.

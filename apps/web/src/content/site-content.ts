@@ -8,7 +8,7 @@ export interface LegalSection {
 export const legalContent: Record<'privacy' | 'terms' | 'legal', { title: string; sections: readonly LegalSection[] }> =
 	{
 		privacy: {
-			title: 'Your memories, your choices',
+			title: 'Privacy',
 			sections: [
 				{
 					heading: 'Preferences on this device',
@@ -16,23 +16,31 @@ export const legalContent: Record<'privacy' | 'terms' | 'legal', { title: string
 				},
 				{
 					heading: 'Optional web diagnostics',
-					body: 'Web diagnostics are off by default. When they exist, a switch on this page turns them on, and off again, for this device. They only send an error category and the public page it happened on: no messages, account details, captures, codes or private links. Sign-in, gallery, viewer and sharing pages are never included. Like any request, the server sees your IP address.',
+					body: 'Web diagnostics are off by default. When they exist, a switch on this page turns them on, and off again, for this device. They only send an error category and the public page it happened on: no messages, account details, memories, codes or private links. Sign-in, gallery, 3D and sharing pages are never included. Like any request, the server sees your IP address.',
 				},
 				{
 					heading: 'Diagnostics in the Minecraft mod',
-					body: 'Error reports from the mod are on by default, but nothing is sent until you connect the game to your account. If you turn them off, that choice is kept, even if you reconnect or change API. Reports hold only versions, the step that failed and a short technical trace. They never include messages, full crash logs, links, local paths, credentials, coordinates, seeds, world, player or server names, or capture contents. The mod keeps at most eight reports, for at most seven days. Turning reports off, or changing account or API, empties that queue; turning them off also asks the server to delete this device’s reports (if it can’t be reached, its retention period applies). To turn them off: M → Settings → Privacy → Diagnostics.',
+					body: 'The mod’s error reports are on by default, but nothing is sent until you connect the game to your account.',
+					items: [
+						'What is sent: the versions, the step that failed and a short technical trace.',
+						'What is never sent: messages, full crash logs, links, paths on your computer, passwords, coordinates, seeds, world, player or server names, or what your memories hold.',
+						'The mod keeps at most eight reports, for at most seven days.',
+						'If you turn them off, that choice stays, even after you reconnect or change server.',
+						'Turning them off, or changing account or server, deletes the reports still waiting. Turning them off also asks our server to delete this device’s reports.',
+						'To turn them off: M → Settings → Privacy → Diagnostics.',
+					],
 				},
 				{
 					heading: 'Account and gallery',
-					body: 'You stay signed in with a session cookie. Your captures belong to your account, and the gallery is private by default. Avatars may load from an external service. Once the game is connected, each memory you take, by hand or while AFK, goes to your gallery on its own.',
+					body: 'You stay signed in with a session cookie. Your memories belong to your account, and the gallery is private by default. Avatars may load from an external service. Once the game is connected, each memory you take, by hand or while AFK, goes to your gallery on its own.',
 				},
 				{
 					heading: 'Links and deletion',
-					body: 'A shared link can be forwarded and gives access without an account. Stop sharing blocks new visits, not copies already made. Trash keeps captures for 30 days; Delete forever frees the space once processed.',
+					body: 'A shared link can be forwarded and gives access without an account. Stop sharing blocks new visits, not copies already made. The trash keeps memories for 30 days; Delete forever frees the space once processed.',
 				},
 				{
 					heading: 'Mod download list',
-					body: 'The downloads and versions pages fetch the list of mod files from the Minemories API straight from your browser, so it sees your IP address, like any request. JAR downloads come from the API too, with no account or cookie.',
+					body: 'The downloads and versions pages get the list of mod files from our server, straight from your browser, so it sees your IP address, like any request. The mod file downloads from our server too, with no account or cookie.',
 				},
 				{
 					heading: 'Who is responsible for your data',
@@ -42,9 +50,10 @@ export const legalContent: Record<'privacy' | 'terms' | 'legal', { title: string
 					heading: 'Service providers',
 					body: 'Minemories relies on these providers to run the service. It never sells or rents your data.',
 					items: [
-						'Contabo GmbH (Germany): hosting of the site, the API, the database (account, connected games, gallery details), the visit statistics and the storage of captures and mod files.',
+						'Contabo GmbH (Germany): hosting of the site, our server, the database (account, connected games, gallery details), the visit statistics and the storage of memories and mod files.',
 						'Cloudflare (United States): domain name and DNS of minemories.net.',
 						'head.sttr.io: the head of your Minecraft skin, if you choose it as your picture. Your browser sends it your Minecraft username, nothing else.',
+						'Resend (United States): sends the email with the link when you ask for a new password. It receives your email address and your name.',
 						'Google or Discord, only if you sign in with them when the option is offered: they share your name, email address and profile picture with Minemories.',
 					],
 				},
@@ -54,7 +63,7 @@ export const legalContent: Record<'privacy' | 'terms' | 'legal', { title: string
 				},
 				{
 					heading: 'Your rights',
-					body: 'You can ask to see, correct, export or delete your data, or object to its processing, by contacting the publisher. Deleting your account removes your captures, your connected games and your shared links; only a record of the deletion (account name and date) is kept. You can also lodge a complaint with the CNIL, the French data protection authority (cnil.fr).',
+					body: 'You can ask to see, correct, export or delete your data, or object to its processing, by contacting the publisher. Deleting your account removes your memories, your connected games and your shared links; only a record of the deletion (account name and date) is kept. You can also lodge a complaint with the CNIL, the French data protection authority (cnil.fr).',
 				},
 				{
 					heading: 'Third-party sites',
@@ -71,16 +80,16 @@ export const legalContent: Record<'privacy' | 'terms' | 'legal', { title: string
 				},
 				{
 					heading: 'Capture and share',
-					body: 'Follow the server’s rules and respect the people whose builds appear in your captures. Check what’s in a memory before you share it.',
+					body: 'Follow the server’s rules and respect the people whose builds appear in your memories. Check what’s in a memory before you share it.',
 				},
 			],
 		},
 		legal: {
-			title: 'Who makes Minemories',
+			title: 'Legal notice',
 			sections: [
 				{
 					heading: 'Independent project',
-					body: 'Minemories is an independent project, not endorsed by Mojang or Microsoft. The code is public on GitHub; the mod is on the Downloads page.',
+					body: 'Minemories is an independent project, not endorsed by Mojang or Microsoft. Its code is public on GitHub.',
 				},
 			],
 		},

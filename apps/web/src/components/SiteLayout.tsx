@@ -10,7 +10,7 @@ import { buttonQuiet, fileInputHidden } from './ui'
 const legalLinks = [
 	{ to: '/privacy', label: 'Privacy' },
 	{ to: '/terms', label: 'Terms' },
-	{ to: '/legal', label: 'About and legal notice' },
+	{ to: '/legal', label: 'Legal notice' },
 ]
 function FileControl() {
 	const { setViewerFile } = useAppContext()
@@ -57,7 +57,8 @@ export function SiteLayout({ notice = '', children }: { notice?: string; childre
 	useLayoutEffect(() => {
 		if (pathname !== '/') applyDisplay(document.documentElement, locale)
 	}, [pathname, locale])
-	if (pathname === '/login' || pathname === '/register') return <AuthLayout>{children ?? <Outlet />}</AuthLayout>
+	if (pathname === '/login' || pathname.startsWith('/login/') || pathname === '/register')
+		return <AuthLayout>{children ?? <Outlet />}</AuthLayout>
 	const cinema = pathname === '/viewer' || pathname.startsWith('/share/') || pathname.startsWith('/public/')
 	if (cinema)
 		return (

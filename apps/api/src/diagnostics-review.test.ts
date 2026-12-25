@@ -167,3 +167,135 @@ test('existing API reports migrate into triage and preserve the actual API versi
 	expect(result.items[0]?.lastReport).toEqual(report)
 	f.database.close()
 })
+
+test('third-party crashes can be filtered out, including reports older than the origin field', () => {
+	const f = fixture()
+	const foreign = {
+		type: 'java.lang.IllegalStateException',
+		frames: [{ className: 'net.minecraft.world.item.ItemStack', methodName: 'save' }],
+	}
+	f.add({ phase: 'crash', exception: foreign })
+	f.add({
+		phase: 'crash',
+		exception: { ...foreign, frames: [{ className: 'net.neoforged.fml.ModLoader', methodName: 'postEvent' }] },
+		context: { origin: 'other' },
+	})
+	// Our frame is below the reported ones: only the mod knows, and says so.
+	f.add({
+		phase: 'crash',
+		exception: { ...foreign, frames: [{ className: 'java.lang.Thread', methodName: 'run' }] },
+		context: { origin: 'minemories' },
+	})
+	f.add()
+	const list = (origin?: 'minemories' | 'other') =>
+		f.review
+			.list('operator', { state: 'all', page: 0, origin })
+			.items.map(item => item.lastReport.exception.frames[0]?.methodName)
+	expect(list('other').sort()).toEqual(['postEvent', 'save'])
+	expect(list('minemories').sort()).toEqual(['run', 'write'])
+	expect(list()).toHaveLength(4)
+	f.database.close()
+})
+
+test('only a crash can come from another mod', () => {
+	const f = fixture()
+	const { deviceId, permit } = f.add({
+		phase: 'crash',
+		exception: {
+			type: 'java.lang.AbstractMethodError',
+			frames: [{ className: 'net.neoforged.bus.ConsumerEventHandler', methodName: 'invoke' }],
+		},
+	})
+	// Errors we caught ourselves: the frames kept, or an `origin` of `other`, do not make them another mod's.
+	f.add({
+		phase: 'error',
+		exception: {
+			type: 'java.lang.NullPointerException',
+			frames: [{ className: 'java.util.Objects', methodName: 'a' }],
+		},
+	})
+	f.add({
+		phase: 'error',
+		exception: { type: 'java.lang.ArithmeticException', frames: [{ className: 'java.lang.Math', methodName: 'b' }] },
+		context: { origin: 'other' },
+	})
+	// An old mod's own upload failure: the frames that name it were cut off.
+	f.add({
+		phase: 'upload',
+		exception: { type: 'java.net.ConnectException', frames: [{ className: 'java.net.Socket', methodName: 'connect' }] },
+	})
+	// An API error whose stack held no known source file.
+	const report: ApiDiagnostic = {
+		id: randomUUID(),
+		occurredAt: new Date().toISOString(),
+		source: 'api',
+		phase: 'upload',
+		versions: { api: '0.36.0-beta.1' },
+		correlationId: randomUUID(),
+		exception: { type: 'Error', frames: [] },
+		breadcrumbs: [],
+	}
+	expect(f.store.accept({ id: deviceId, userId: 'player' }, report, permit)).toBe('accepted')
+	const types = (origin: 'minemories' | 'other') =>
+		f.review.list('operator', { state: 'all', page: 0, origin }).items.map(item => item.lastReport.exception.type)
+	expect(types('other')).toEqual(['java.lang.AbstractMethodError'])
+	expect(types('minemories').sort()).toEqual([
+		'Error',
+		'java.lang.ArithmeticException',
+		'java.lang.NullPointerException',
+		'java.net.ConnectException',
+	])
+	const crash = f.review.list('operator', { state: 'all', page: 0, phase: 'crash' }).items[0]
+	expect(crash?.origin).toBe('other')
+	expect(f.review.detail('operator', crash?.fingerprint as string, 0).issue.origin).toBe('other')
+	expect(f.review.list('operator', { state: 'all', page: 0, source: 'api' }).items[0]?.origin).toBe('minemories')
+	f.database.close()
+})
+
+const mixedReport = (mod: string, origin?: 'minemories' | 'other'): Partial<ModDiagnostic> => ({
+	phase: 'crash',
+	versions: { mod, minecraft: '1.21.1', loader: 'neoforge-21.1.248' },
+	exception: {
+		type: 'java.lang.NullPointerException',
+		frames: [{ className: 'java.util.Objects', methodName: 'requireNonNull' }],
+	},
+	context: origin && { origin },
+})
+const ours = mixedReport('0.39.2', 'minemories')
+const foreign = mixedReport('0.39.1', 'other')
+const beforeOrigin = mixedReport('0.39.1')
+test.each([
+	['ours then another mod', [ours, foreign]],
+	['another mod then ours', [foreign, ours]],
+	['ours then a report without origin', [ours, beforeOrigin]],
+	['a report without origin then ours', [beforeOrigin, ours]],
+])('one Minemories report makes the whole group ours: %s', (_order, reports) => {
+	const f = fixture()
+	for (const report of reports) f.add(report)
+	const list = (filters: { origin?: 'minemories' | 'other'; version?: string }) =>
+		f.review.list('operator', { state: 'all', page: 0, ...filters }).items
+	expect(list({ origin: 'other' })).toHaveLength(0)
+	expect(list({ origin: 'minemories' })).toMatchObject([{ count: 2, origin: 'minemories' }])
+	// Another filter may leave only the other mod's report: the group stays ours.
+	expect(list({ version: '0.39.1' })).toMatchObject([{ count: 1, origin: 'minemories' }])
+	expect(list({ version: '0.39.1', origin: 'other' })).toHaveLength(0)
+	const fingerprint = list({})[0]?.fingerprint as string
+	expect(f.review.detail('operator', fingerprint, 0).issue.origin).toBe('minemories')
+	f.database.close()
+})
+
+test('a crash inside one of our mixins is ours, though the class is the game’s', () => {
+	const f = fixture()
+	f.add({
+		phase: 'crash',
+		exception: {
+			type: 'java.lang.NullPointerException',
+			frames: [{ className: 'net.minecraft.client.Minecraft', methodName: 'handler$zza000$minemories$frame' }],
+		},
+		context: { origin: 'other' },
+	})
+	const list = (origin?: 'minemories' | 'other') => f.review.list('operator', { state: 'all', page: 0, origin }).items
+	expect(list('other')).toHaveLength(0)
+	expect(list('minemories')).toMatchObject([{ count: 1, origin: 'minemories' }])
+	f.database.close()
+})
