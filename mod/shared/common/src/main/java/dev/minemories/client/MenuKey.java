@@ -67,8 +67,9 @@ final class MenuKey {
   private MenuKey() {}
 
   /**
-   * The key the menu should move to, or null to leave it where it is. A key the player chose is
-   * never moved, and the menu never takes a key another binding already uses.
+   * The key the menu should move to, or null to leave it where it is. Only the default key is ever
+   * moved, even if the player picked it, and the menu never takes a key another binding already
+   * uses.
    *
    * @param onDefault whether the menu is still on its default key
    * @param typed the character a key types on this keyboard, as Minecraft shows it

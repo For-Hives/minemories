@@ -409,12 +409,14 @@ public final class ClientRuntime {
   }
 
   /**
-   * Once per session, once the options are loaded: moves the menu from the default key to the one
-   * that types "m" on this keyboard (the comma's place on AZERTY). Key names come from the window
-   * system, hence not at registration, which can run before it starts.
+   * Once per session, once the loading screen is gone: moves the menu from the default key to the
+   * one that types "m" on this keyboard (the comma's place on AZERTY). Key names come from the
+   * window system, hence not at registration, which can run before it starts. Forge 1.21.11 ticks
+   * during loading, before it reads the mods' keys from options.txt: they all look like defaults
+   * then, and saving would overwrite the player's choices.
    */
   private static void followKeyboardLayout(Minecraft mc) {
-    if (menuKeyChecked || mc.options == null) return;
+    if (menuKeyChecked || mc.options == null || mc.getOverlay() != null) return;
     menuKeyChecked = true;
     String target =
         MenuKey.follow(

@@ -26,7 +26,7 @@ Exploration history and suggested areas are always on, local and bounded. Nothin
 
 ## Menu key on every keyboard layout
 
-The Minemories menu opens with the key that types M. Minecraft binds keys by their place on a US keyboard, so the default `key.keyboard.m` is the comma on AZERTY. On the first tick of each session, while the menu is still on that default, the mod looks for the key whose name on this keyboard is "m" (`MenuKey`), moves the menu there (`key.keyboard.semicolon` on AZERTY) and saves `options.txt`. A key the player chose is never moved, and the menu never takes a key another binding uses. Texts that name the key (the chat help footer, the capture history) show the key actually bound, as the Controls screen names it.
+The Minemories menu opens with the key that types M. Minecraft binds keys by their place on a US keyboard, so the default `key.keyboard.m` is the comma on AZERTY. Once per session, when the loading screen is gone, if the menu is on that default, the mod looks for the key whose name on this keyboard is "m" (`MenuKey`), moves the menu there (`key.keyboard.semicolon` on AZERTY) and saves `options.txt`. A player's own key stays, with one exception: choosing the default place (the comma on AZERTY) looks the same as never choosing, so the menu goes back to M at the next launch. The menu never takes a key another binding uses. The check waits for the end of loading because Forge 1.21.11 already ticks before it reads the mods' keys from `options.txt`; saving at that point would write their defaults over the player's choices. Texts that name the key (the chat help footer, the capture history) show the key actually bound, as the Controls screen names it.
 
 ## Not yet validated
 
