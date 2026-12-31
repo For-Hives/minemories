@@ -38,9 +38,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci-scope.mjs
 
+  # Only on main: a flaw published this morning turns main red without blocking the pull requests that may fix it.
   audit:
     needs: changes
-    if: needs.changes.outputs.deps == 'true'
+    if: github.event_name == 'push' && needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
