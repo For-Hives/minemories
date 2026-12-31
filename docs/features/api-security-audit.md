@@ -66,8 +66,8 @@ transitive dependencies of `minio@8.0.7`:
 Fix of 11 October: the MinIO client is replaced by `@aws-sdk/client-s3` and
 `@aws-sdk/lib-storage` at exact version `3.1149.0`. This migration removes both
 vulnerable chains from the lockfile, without an incompatible override or audit
-exclusion. `bun audit` returns an empty report with this lockfile; CI now runs
-this check as well.
+exclusion. `bun audit` returns an empty report with this lockfile; CI also
+runs this check, on `main` only.
 
 S3 variables and object keys stay compatible. Captures are streamed in 8 MiB
 parts with a single concurrent upload; durable jobs abort incomplete uploads,
