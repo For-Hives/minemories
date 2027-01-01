@@ -9,7 +9,7 @@
 		"./glb-meshopt": "./src/glb-meshopt.ts"
 	},
 	"dependencies": {
-		"@orpc/contract": "^1.17.4",
+		"@orpc/contract": "^2.0.1",
 		"zod": "^4.6.7"
 	}
 }
