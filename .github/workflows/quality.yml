@@ -191,13 +191,17 @@ jobs:
       - name: Check and build ${{ matrix.loader }} for Minecraft ${{ matrix.minecraft }}
         env:
           MINEMORIES_MOD_DIR: ${{ matrix.dir }}
-        # Maven Central sometimes answers HTTP 429 when all the cells ask at once. Only that case is tried again.
+        # Maven Central sometimes answers HTTP 429 when all the cells ask at once, and Forge's Maven sometimes times out or
+        # answers that a dynamic version (`5.0.+`) does not exist. Only these cases are tried again. Gradle remembers an
+        # empty version list for 24 hours: the next attempts ask again with --refresh-dependencies.
         shell: bash
         run: |
+          refresh=()
           for attempt in 1 2 3; do
-            if node scripts/gradle.mjs ":${{ matrix.project }}:build" 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
-            grep -q 'Received status code 429' "$RUNNER_TEMP/gradle.log" || exit 1
-            if [ "$attempt" -lt 3 ]; then echo "::warning::Maven answered 429, attempt $attempt of 3"; sleep $((attempt * 60)); fi
+            if node scripts/gradle.mjs ":${{ matrix.project }}:build" "${refresh[@]}" 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then exit 0; fi
+            if grep -qE 'Could not find any (matches for|version that matches) ' "$RUNNER_TEMP/gradle.log"; then refresh=(--refresh-dependencies)
+            elif ! grep -qE 'Received status code (429|5[0-9][0-9]) from server|Read timed out' "$RUNNER_TEMP/gradle.log"; then exit 1; fi
+            if [ "$attempt" -lt 3 ]; then echo "::warning::A Maven repository did not answer, attempt $attempt of 3"; sleep $((attempt * 60)); fi
           done
           exit 1
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
