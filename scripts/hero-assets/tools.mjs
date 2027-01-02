@@ -33,7 +33,7 @@ export async function realTools() {
 	const { MeshoptDecoder, MeshoptEncoder } = await import('meshoptimizer')
 	const oxipngPackage = packageDir(requireFromRoot, '@jsquash/oxipng')
 	const { default: optimise, init } = await import(pathToFileURL(join(oxipngPackage, 'optimise.js')).href)
-	await init(readFileSync(join(oxipngPackage, 'codec/pkg/squoosh_oxipng_bg.wasm')))
+	await init({ module: readFileSync(join(oxipngPackage, 'codec/pkg/squoosh_oxipng_bg.wasm')) })
 	const three = await import(pathToFileURL(requireFromWeb.resolve('three/addons/libs/meshopt_decoder.module.js')).href)
 	return {
 		rebuildTools: {

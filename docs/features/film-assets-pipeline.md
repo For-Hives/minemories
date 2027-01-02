@@ -16,7 +16,7 @@ Design and baseline measurements: the `three-diet` track of the stack benchmark 
 
 `bun run hero:assets` then `hero:assets --check` are also run by the `build` script of `@minemories/web` (hence by Railpack) and by `bun run build` before the bundle. In development (`bun web:dev`), the generated folder does not exist until the command has been run: the film then downloads the raw GLBs, as before.
 
-Development dependencies added at the root (exact versions, no binary downloaded): `meshoptimizer` (already in `bun.lock` through `@types/three`), `@jsquash/oxipng` (oxipng as WASM, + `wasm-feature-detect`) and `pngjs` (PNG decoder for the proof); `wasm-feature-detect` is not declared: it is oxipng's own dependency (oxipng imports it), hence required. `bun.lock` was completed by hand for these three entries (the local Bun 1.3.14 cannot read this lockfile format): CI's `bun install --frozen-lockfile` is what validates it.
+Development dependencies added at the root (exact versions, no binary downloaded): `meshoptimizer` (already in `bun.lock` through `@types/three`), `@jsquash/oxipng` (oxipng as WASM) and `pngjs` (PNG decoder for the proof). `bun.lock` was completed by hand for these three entries (the local Bun 1.3.14 cannot read this lockfile format): CI's `bun install --frozen-lockfile` is what validates it.
 
 ## What the pipeline does
 
